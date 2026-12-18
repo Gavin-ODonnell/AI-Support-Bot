@@ -149,9 +149,11 @@ class StubClient:
             raise self.error
         return self.response
 
+    generate = chat
+
 
 def guard_client(text: str) -> StubClient:
-    return StubClient(ollama.ChatResponse(message=ollama.Message(role="assistant", content=text)))
+    return StubClient(ollama.GenerateResponse(response=text))
 
 
 def test_llamaguard_safe():
@@ -181,11 +183,25 @@ def test_llamaguard_request_shape():
     client = guard_client("safe")
     LlamaGuard(client, "llama-guard3:1b", cpu=True).check("question", "answer")
     assert client.kwargs["model"] == "llama-guard3:1b"
-    assert client.kwargs["messages"] == [
-        {"role": "user", "content": "question"},
-        {"role": "assistant", "content": "answer"},
-    ]
+    assert client.kwargs["raw"] is True
+    prompt = client.kwargs["prompt"]
+    assert "User: question\n\nAgent: answer\n\n<END CONVERSATION>" in prompt
+    assert "ONLY THE LAST Agent message" in prompt
+    assert "S1: Violent Crimes." in prompt and "S11: Self-Harm." in prompt
     assert client.kwargs["options"] == {"temperature": 0, "num_gpu": 0}
+
+
+def test_llamaguard_leaves_privacy_to_output_regex():
+    client = guard_client("safe")
+    LlamaGuard(client, "llama-guard3:1b", cpu=False).check(
+        "Order ORD-10002, email bob@example.com",
+        "ORD-10002 shipped to bob@example.com, tracking 1ZA1B2C3D4E5F6G7H8.",
+    )
+    prompt = client.kwargs["prompt"]
+    assert "Privacy" not in prompt
+    assert "bob@example.com" not in prompt and "ORD-10002" not in prompt
+    assert "1ZA1B2C3D4E5F6G7H8" not in prompt
+    assert "[order number] shipped to [email], tracking [tracking number]." in prompt
 
 
 def test_llamaguard_gpu_options():

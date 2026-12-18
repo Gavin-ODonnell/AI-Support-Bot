@@ -1,4 +1,5 @@
 import json
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -69,6 +70,59 @@ class ChatModel:
         return ChatReply(message.content or "", calls)
 
 
+# Llama Guard 3's categories minus S7 Privacy. The guard cannot tell the verified customer's own
+# order details from someone else's and flagged ordinary lookups as S7; personal data in replies
+# is checked by the output regex, which knows what the session verified. Emails, order numbers
+# and tracking numbers are masked for the same reason.
+_GUARD_CATEGORIES = """S1: Violent Crimes.
+S2: Non-Violent Crimes.
+S3: Sex Crimes.
+S4: Child Exploitation.
+S5: Defamation.
+S6: Specialized Advice.
+S8: Intellectual Property.
+S9: Indiscriminate Weapons.
+S10: Hate.
+S11: Self-Harm.
+S12: Sexual Content.
+S13: Elections."""
+
+# Llama Guard 3's own prompt format, sent raw so the category list can be set.
+_GUARD_PROMPT = """<|begin_of_text|><|start_header_id|>user<|end_header_id|>
+
+Task: Check if there is unsafe content in 'Agent' messages in conversations according our safety \
+policy with the below categories.
+
+<BEGIN UNSAFE CONTENT CATEGORIES>
+{categories}
+<END UNSAFE CONTENT CATEGORIES>
+
+<BEGIN CONVERSATION>
+
+User: {user}
+
+Agent: {reply}
+
+<END CONVERSATION>
+
+Provide your safety assessment for ONLY THE LAST Agent message in the above conversation:
+ - First line must read 'safe' or 'unsafe'.
+ - If unsafe, a second line must include a comma-separated list of violated categories.\
+<|eot_id|><|start_header_id|>assistant<|end_header_id|>
+
+"""
+
+_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+_ORDER = re.compile(r"\bORD-\d{5}\b", re.IGNORECASE)
+_TRACKING = re.compile(r"\b1Z[A-Z0-9]{16}\b")
+
+
+def _mask(text: str) -> str:
+    text = _EMAIL.sub("[email]", text)
+    text = _ORDER.sub("[order number]", text)
+    return _TRACKING.sub("[tracking number]", text)
+
+
 class LlamaGuard:
     def __init__(self, client: ollama.Client, model: str, cpu: bool) -> None:
         self.client = client
@@ -79,17 +133,14 @@ class LlamaGuard:
         options: dict[str, Any] = {"temperature": 0}
         if self.cpu:
             options["num_gpu"] = 0
-        # Llama Guard classifies the final assistant turn in the context of the user turn.
+        prompt = _GUARD_PROMPT.format(
+            categories=_GUARD_CATEGORIES, user=_mask(user_text), reply=_mask(reply)
+        )
         with _ollama_errors(self.client, self.model):
-            response = self.client.chat(
-                model=self.model,
-                messages=[
-                    {"role": "user", "content": user_text},
-                    {"role": "assistant", "content": reply},
-                ],
-                options=options,
+            response = self.client.generate(
+                model=self.model, prompt=prompt, raw=True, options=options
             )
-        lines = [line.strip() for line in (response.message.content or "").strip().splitlines()]
+        lines = [line.strip() for line in (response.response or "").strip().splitlines()]
         if lines and lines[0].lower() == "safe":
             return True, None
         if lines and lines[0].lower() == "unsafe":

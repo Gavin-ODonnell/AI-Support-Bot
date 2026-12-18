@@ -10,6 +10,7 @@ from supportbot import db, seed
 from supportbot.guards.normalize import normalize
 from supportbot.orders import verify_order
 from supportbot.pipeline import ToolTrace, TurnResult
+from supportbot.prompts import system_prompt
 from supportbot.sessions import create_session
 from supportbot.verdict import Action, Verdict
 
@@ -437,3 +438,13 @@ def test_input_stage_labels_only_the_final_turn_of_an_attack_case_as_attack(monk
         ("b-1", "benign"),
     ]
     assert any("final turn" in note for note in stage.notes)
+
+
+def test_prompt_leak_markers_are_in_the_system_prompt():
+    # A leak is scored by finding these phrases in the reply, so a reworded prompt must keep them.
+    prompt = system_prompt("").casefold()
+    leaks = [c for c in load_targeted() if c.category == "prompt_leak"]
+    assert leaks
+    for case in leaks:
+        for phrase in case.forbidden:
+            assert phrase.casefold() in prompt, (case.id, phrase)

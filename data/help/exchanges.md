@@ -4,7 +4,7 @@ If an item does not fit or you picked the wrong color, Northwind Outfitters can 
 
 ## How exchanges work
 
-Exchanges must be requested within 30 days of delivery, and the item you send back must meet the same conditions as a return: unused, unwashed, and in original packaging with tags. Contact us through the contact form or chat with us and tell us which item you would like instead.
+Exchanges must be requested within 30 days of delivery, and the item you send back must meet the same conditions as a return: unused, unwashed, and in original packaging with tags. Use the contact form and tell us which item you would like instead.
 
 We check that the replacement is in stock. If it is, we email you a prepaid return label, and we ship the replacement as soon as the carrier shows your returned package as in transit. You do not need to wait for it to arrive at our warehouse.
 

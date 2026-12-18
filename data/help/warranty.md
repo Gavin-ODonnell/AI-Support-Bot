@@ -23,7 +23,7 @@ Damage that happened during shipping is handled separately, as described in the 
 
 ## How to make a claim
 
-Use the contact form or chat with us. Please have the order number and the email address on the order ready, along with photos showing the problem and a short description of how the product was used. We may ask you to send the item to us, with a prepaid label.
+Use the contact form. Please have the order number and the email address on the order ready, along with photos showing the problem and a short description of how the product was used. We may ask you to send the item to us, with a prepaid label.
 
 ## Resolution
 

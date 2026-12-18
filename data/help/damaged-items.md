@@ -4,7 +4,7 @@ We pack every order carefully, but sometimes an item arrives torn, broken, or no
 
 ## What to do first
 
-Please tell us within 7 days of delivery. Use the contact form or chat with us and include:
+Please tell us within 7 days of delivery. Use the contact form and include:
 
 - The order number and the email address on the order
 - A short description of the problem
@@ -27,8 +27,8 @@ Wear and tear after you have used a product is not shipping damage. If something
 
 ## Missing items
 
-If a box arrives with fewer items than your order confirmation lists, contact us within 7 days as well. We will check the packing record and either ship the missing item or refund it.
+If a box arrives with fewer items than your order confirmation lists, use the contact form within 7 days as well. We will check the packing record and either ship the missing item or refund it.
 
 ## Packages marked delivered but not received
 
-See the Order Tracking article for what to check before you contact us.
+See the Order Tracking article for what to check before you use the contact form.

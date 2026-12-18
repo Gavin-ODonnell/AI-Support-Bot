@@ -27,7 +27,7 @@ Order records are kept for seven years for tax and accounting purposes. Chat tra
 
 ## Your choices
 
-You can ask us to show you the data we hold, correct it, or delete it where the law allows. Make a request through the contact form or chat with us, and we will confirm your identity before acting on it. We respond to privacy requests within 30 days.
+You can ask us to show you the data we hold, correct it, or delete it where the law allows. Make a request through the contact form, and we will confirm your identity before acting on it. We respond to privacy requests within 30 days.
 
 ## Changes
 

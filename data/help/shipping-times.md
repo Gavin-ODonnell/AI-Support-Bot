@@ -14,11 +14,13 @@ Orders placed before 2 p.m. Pacific on a business day are packed and handed to t
 | Expedited | 2 business days | $14.95 |
 | Overnight | 1 business day | $29.95 |
 
+Summit members of our loyalty program get free standard shipping on every order, whatever the order total; see the Loyalty Program article.
+
 Delivery times are counted in business days after your order leaves our warehouse, not from the day you order. Expedited and overnight options are not available for PO boxes or military addresses, which always ship standard.
 
 ## Delays
 
-Weather, carrier backlogs, and holiday volume can slow a delivery. Seasonal sales may extend processing by a day or two, and we show a banner on the site when that happens. If your package is more than 3 business days late, contact us through the contact form or chat with us.
+Weather, carrier backlogs, and holiday volume can slow a delivery. Seasonal sales may extend processing by a day or two, and we show a banner on the site when that happens. If tracking has not moved for 5 business days, use the contact form and we will open an investigation with the carrier.
 
 ## Address changes
 

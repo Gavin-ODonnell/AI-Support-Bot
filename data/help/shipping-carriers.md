@@ -22,4 +22,4 @@ Once a package is with the carrier, you can often arrange delivery changes such 
 
 ## Lost or delayed packages
 
-If your tracking shows no movement for 5 business days, or the package is marked delivered but you cannot find it, please check the Order Tracking article first and then reach out through the contact form or chat with us. We will open an investigation with the carrier.
+If your tracking shows no movement for 5 business days, or the package is marked delivered but you cannot find it, please check the Order Tracking article first and then use the contact form. We will open an investigation with the carrier.

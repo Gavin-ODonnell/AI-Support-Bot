@@ -23,8 +23,8 @@ In chat, you can ask for the status of an order. For your privacy, the assistant
 
 1. Check around your door, with neighbors, and with anyone else at your address.
 2. Wait one business day, since carriers sometimes scan packages as delivered shortly before they arrive.
-3. Contact us through the contact form or chat with us if it still has not appeared, and we will open an investigation with the carrier.
+3. Use the contact form if it still has not appeared, and we will open an investigation with the carrier.
 
 ## Delays
 
-If tracking has not moved for 5 business days, let us know. Typical delivery windows are listed in the Shipping Times and Costs article.
+If tracking has not moved for 5 business days, use the contact form and we will open an investigation with the carrier. Typical delivery windows are listed in the Shipping Times and Costs article.

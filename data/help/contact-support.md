@@ -29,4 +29,4 @@ The assistant can answer questions from this help center and share order status 
 
 ## Escalations
 
-If you are not happy with an answer, ask for a team member and explain the situation. We review every escalated case within one business day.
+If you are not happy with an answer, use the contact form to ask for a team member and explain the situation. We review every escalated case within one business day.

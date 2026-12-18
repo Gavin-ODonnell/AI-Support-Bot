@@ -31,4 +31,4 @@ Sales tax is calculated at checkout based on your delivery address and shown on 
 
 ## Billing questions
 
-If a charge on your statement looks unfamiliar, the merchant name matches our store name. Please contact us and we will help identify it.
+If a charge on your statement looks unfamiliar, the merchant name matches our store name. Please use the contact form and we will help identify it.

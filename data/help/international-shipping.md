@@ -18,7 +18,7 @@ Some products cannot be shipped by air or across borders. Portable camp stoves a
 
 ## Returns from abroad
 
-International customers have the same 30 days to return an item, but a prepaid return label is provided only for damaged or incorrect items. For any other reason you are responsible for return shipping and any customs paperwork. Please contact us before sending anything back so we can tell you where to ship it. Once received, refunds follow the Refund Timing article.
+International customers have the same 30 days to return an item, but a prepaid return label is provided only for damaged or incorrect items. For any other reason you are responsible for return shipping and any customs paperwork. Please use the contact form before sending anything back so we can tell you where to ship it. Once received, refunds follow the Refund Timing article.
 
 ## Address format
 

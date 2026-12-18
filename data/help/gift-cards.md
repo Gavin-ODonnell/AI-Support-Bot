@@ -26,4 +26,4 @@ Gift cards themselves cannot be returned. If you return an item that was paid fo
 
 ## Card did not arrive
 
-First check the recipient's spam folder and confirm the email address you entered. If it is still missing, contact us through the contact form or chat with us and we can resend it.
+First check the recipient's spam folder and confirm the email address you entered. If it is still missing, use the contact form and we can resend it.

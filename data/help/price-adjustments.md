@@ -16,7 +16,7 @@ Price adjustments are not available for clearance or final sale items, doorbuste
 
 ## How to request one
 
-Contact us through the contact form or chat with us. Tell us the order number, the email address on the order, and which item changed in price. We check the price history, and if you qualify we refund the difference to your original payment method. The timeline follows the Refund Timing article, although price adjustments are typically credited sooner because no package needs to be inspected.
+Use the contact form. Tell us the order number, the email address on the order, and which item changed in price. We check the price history, and if you qualify we refund the difference to your original payment method. The timeline follows the Refund Timing article, although price adjustments are typically credited sooner because no package needs to be inspected.
 
 ## Limits
 

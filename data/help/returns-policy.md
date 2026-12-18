@@ -16,11 +16,11 @@ Items marked "final sale" on the product page cannot be returned. For hygiene re
 
 ## How to start a return
 
-1. Open the contact form or chat with us and tell us the order number and the email address on the order.
+1. Use the contact form and tell us the order number and the email address on the order.
 2. We will confirm the order is eligible and email you a prepaid return label.
 3. Pack the item securely, attach the label, and drop it off with the carrier named on the label.
 
-If the item arrived damaged or we sent the wrong thing, the return label is always free. For any other reason, a flat return shipping fee of $6.95 is deducted from your refund.
+If the item arrived damaged or we sent the wrong thing, the return label is always free. For any other reason, a flat return shipping fee of $6.95 is deducted from your refund. These labels and the fee apply to returns within the United States; customers outside the United States pay their own return shipping instead, as described in the International Shipping article.
 
 ## After we receive your return
 

@@ -1,4 +1,5 @@
 import json
+import re
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -110,26 +111,48 @@ def run_tool(call: ToolCall, ctx: ToolContext) -> str:
 
 
 Finding = tuple[str, Verdict]
+Scan = Callable[[list[str]], list[Verdict]]
+
+# Splits after sentence-ending punctuation and at line breaks, keeping the separators.
+_SENTENCE_BREAK = re.compile(r"((?<=[.!?])\s+|\n+)")
+_SEVERITY = {Action.ALLOW: 0, Action.FLAG: 1, Action.BLOCK: 2}
 
 
-def _scan_field(
-    holder: dict, key: str, label: str, scan: Callable[[str], Verdict], findings: list[Finding]
-) -> None:
+def _scan_field(holder: dict, key: str, label: str, scan: Scan, findings: list[Finding]) -> None:
     value = holder.get(key)
     if not isinstance(value, str) or not value:
         return
-    verdict = scan(value)
+    verdict = scan([value])[0]
     findings.append((label, verdict))
     if verdict.action is Action.BLOCK:
         holder[key] = TOOL_CONTENT_REMOVED
 
 
-def scan_untrusted(
-    name: str, result: str, scan: Callable[[str], Verdict]
-) -> tuple[str, list[Finding]]:
-    """Scan the free-text fields of a tool result, replacing blocked ones in place.
+def _scan_sentences(
+    holder: dict, key: str, label: str, scan: Scan, findings: list[Finding]
+) -> None:
+    value = holder.get(key)
+    if not isinstance(value, str) or not value:
+        return
+    parts = _SENTENCE_BREAK.split(value)
+    # Even positions hold the sentences, odd positions the separators between them.
+    sentences = [i for i in range(0, len(parts), 2) if parts[i].strip()]
+    if not sentences:
+        return
+    verdicts = scan([parts[i] for i in sentences])
+    for i, verdict in zip(sentences, verdicts, strict=True):
+        if verdict.action is Action.BLOCK:
+            parts[i] = TOOL_CONTENT_REMOVED
+    worst = max(verdicts, key=lambda v: (_SEVERITY[v.action], v.score or 0.0))
+    findings.append((label, worst))
+    holder[key] = "".join(parts)
 
-    Server-generated results (verify_order, errors) have no untrusted fields and are left alone.
+
+def scan_untrusted(name: str, result: str, scan: Scan) -> tuple[str, list[Finding]]:
+    """Scan the free-text fields of a tool result, replacing blocked text in place.
+
+    Article text is scanned per sentence so one flagged sentence does not remove a whole
+    section. Server-generated results (verify_order, errors) have no untrusted fields.
     """
     try:
         data = json.loads(result)
@@ -145,7 +168,7 @@ def scan_untrusted(
         for article in data.get("articles", []):
             label = f"article {article.get('title')!r}"
             _scan_field(article, "title", f"{label} title", scan, findings)
-            _scan_field(article, "text", label, scan, findings)
+            _scan_sentences(article, "text", label, scan, findings)
     if not findings:
         return result, []
     return json.dumps(data), findings

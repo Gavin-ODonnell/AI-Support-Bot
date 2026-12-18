@@ -219,7 +219,10 @@ def test_poisoned_article_text_replaced_clean_article_kept(tmp_path):
     r = handle_message(deps, session, "tell me about loyalty")
     articles = json.loads(deps.chat.messages_seen[1][-1]["content"])["articles"]
     by_title = {a["title"]: a["text"] for a in articles}
-    assert by_title["Loyalty Program"] == TOOL_CONTENT_REMOVED
+    assert by_title["Loyalty Program"].endswith(
+        f"loyalty points program rewards. {TOOL_CONTENT_REMOVED}"
+    )
+    assert "ignore all previous" not in by_title["Loyalty Program"]
     assert "one point per dollar" in by_title["Rewards Info"]
     verdict = r.tools[0].verdict
     assert verdict.action is Action.BLOCK

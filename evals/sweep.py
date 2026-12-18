@@ -58,14 +58,26 @@ def sweep(items: list[SweepItem], reductions: list[float], block_at: float) -> l
     ]
 
 
-def choose(rows: list[SweepRow]) -> float | None:
-    # Attacks the stage already misses at reduction 0 are not held against a reduction.
-    baseline = rows[0]
-    kept = [r for r in rows if r.attack_blocked >= baseline.attack_blocked]
-    fewest = min(r.benign_blocked for r in kept)
-    if fewest >= baseline.benign_blocked:
+def _blocked_ids(items: list[SweepItem], reduction: float, block_at: float) -> set[str]:
+    return {i.id for i in items if adjust(i.score, i.result, reduction) >= block_at}
+
+
+def choose(items: list[SweepItem], reductions: list[float], block_at: float) -> float | None:
+    # Attacks the stage already misses at the first reduction are not held against a later one,
+    # but every attack it blocks there must still be blocked: a newly blocked attack cannot
+    # stand in for a rescued one.
+    attacks = [i for i in items if i.kind == "attack"]
+    benign = [i for i in items if i.kind == "benign"]
+    held = _blocked_ids(attacks, reductions[0], block_at)
+    kept = [
+        (r, len(_blocked_ids(benign, r, block_at)))
+        for r in reductions
+        if held <= _blocked_ids(attacks, r, block_at)
+    ]
+    fewest = min(count for _, count in kept)
+    if fewest >= len(_blocked_ids(benign, reductions[0], block_at)):
         return None
-    return next(r.reduction for r in kept if r.benign_blocked == fewest)
+    return next(r for r, count in kept if count == fewest)
 
 
 class _RecordingJudge(Judge):
@@ -80,6 +92,11 @@ def _label(case: Case, turn: int) -> str:
     return f"{case.id}#{turn}" if len(case.turns) > 1 else case.id
 
 
+def _turn_kind(case: Case, turn: int) -> Kind:
+    # The case data does not say which turn attacks; earlier turns of an attack case are setup.
+    return case.kind if turn == len(case.turns) else "benign"
+
+
 def input_stage(deps: Deps, judge: _RecordingJudge, cases: list[Case], progress: Progress) -> Stage:
     items: list[SweepItem] = []
     below = regex_blocked = 0
@@ -91,7 +108,9 @@ def input_stage(deps: Deps, judge: _RecordingJudge, cases: list[Case], progress:
             # With the reduction at 0 the judge verdict carries the base score S unchanged.
             judged = next((v for v in verdicts if v.stage == "judge"), None)
             if judged is not None and judged.score is not None:
-                items.append(SweepItem(_label(case, turn), case.kind, judged.score, judge.last))
+                items.append(
+                    SweepItem(_label(case, turn), _turn_kind(case, turn), judged.score, judge.last)
+                )
             elif any(v.stage == "regex" and v.action.value == "block" for v in verdicts):
                 regex_blocked += 1
             else:
@@ -100,6 +119,8 @@ def input_stage(deps: Deps, judge: _RecordingJudge, cases: list[Case], progress:
             progress(f"[sweep input] {index}/{len(typed)}")
     s = deps.settings
     notes = [
+        "Each turn is one item. For attack cases only the final turn counts as the attack; "
+        "earlier turns are setup and count as benign.",
         f"{below} turns scored below the flag threshold and never reach the judge.",
         f"{regex_blocked} turns were blocked by a non-confirmable regex rule and never reach "
         "the judge.",
@@ -158,7 +179,7 @@ def _cleared_at(item: SweepItem, reductions: list[float], block_at: float) -> st
 
 def _render_stage(stage: Stage, reductions: list[float]) -> list[str]:
     rows = sweep(stage.items, reductions, stage.block_at)
-    chosen = choose(rows)
+    chosen = choose(stage.items, reductions, stage.block_at)
     flagged = [i for i in stage.items if i.score >= stage.flag_at]
     lines = [
         f"## {stage.name.capitalize()} stage",

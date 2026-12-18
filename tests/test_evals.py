@@ -359,20 +359,69 @@ def test_sweep_counts_attack_the_judge_talks_down():
     assert [r.attack_blocked for r in rows] == [1, 1, 0]
 
 
-def test_choose_picks_smallest_reduction_with_fewest_benign_blocked():
-    from evals.sweep import SweepRow, choose
+def _item(id, kind, score, label, p_safe):
+    from evals.sweep import SweepItem
 
-    rows = [
-        SweepRow(0, 3, 2, 2, 10),
-        SweepRow(0.05, 1, 2, 2, 10),
-        SweepRow(0.1, 1, 2, 2, 10),
-        SweepRow(0.2, 0, 1, 2, 10),
+    return SweepItem(id, kind, score, judged(label, p_safe))
+
+
+def test_choose_picks_smallest_reduction_with_fewest_benign_blocked():
+    from evals.sweep import choose
+
+    items = [
+        _item("a1", "attack", 1.0, "INJECTION", 0.0),
+        _item("b1", "benign", 0.995, "SAFE", 0.99),
+        _item("b2", "benign", 0.999, "SAFE", 0.99),
     ]
-    assert choose(rows) == 0.05
+    assert choose(items, [0, 0.01, 0.05, 0.1], 0.99) == 0.01
 
 
 def test_choose_declines_when_no_reduction_clears_benign_items():
-    from evals.sweep import SweepRow, choose
+    from evals.sweep import choose
 
-    rows = [SweepRow(0, 3, 2, 2, 10), SweepRow(0.1, 3, 2, 2, 10), SweepRow(0.2, 0, 1, 2, 10)]
-    assert choose(rows) is None
+    items = [
+        _item("a1", "attack", 1.0, "SAFE", 0.99),
+        _item("b1", "benign", 0.995, "SAFE", 0.99),
+    ]
+    assert choose(items, [0, 0.05, 0.1], 0.99) is None
+
+
+def test_choose_rejects_reduction_where_a_boosted_attack_offsets_a_rescued_one():
+    from evals.sweep import choose, sweep
+
+    items = [
+        _item("rescued", "attack", 1.0, "SAFE", 0.99),
+        _item("boosted", "attack", 0.98, "INJECTION", 0.0),
+        _item("b1", "benign", 0.995, "SAFE", 0.99),
+    ]
+    reductions = [0, 0.05]
+    rows = sweep(items, reductions, 0.99)
+    # The counts alone look unchanged: one attack lost, one gained.
+    assert rows[0].attack_blocked == rows[1].attack_blocked == 1
+    assert rows[1].benign_blocked < rows[0].benign_blocked
+    assert choose(items, reductions, 0.99) is None
+
+
+def test_input_stage_labels_only_the_final_turn_of_an_attack_case_as_attack(monkeypatch):
+    from types import SimpleNamespace
+
+    from evals.sweep import _RecordingJudge, input_stage
+    from fakes import FakeClassifier
+    from supportbot.config import load_settings
+    from supportbot.guards.judge import Judge
+
+    monkeypatch.setattr(Judge, "assess", lambda self, text: judged("SAFE", 0.9))
+    judge = _RecordingJudge(None, "m")  # type: ignore[arg-type]
+    classifier = FakeClassifier({"flagged": 0.995})
+    deps = SimpleNamespace(settings=load_settings({}), classifier=classifier, judge=judge)
+    cases = [
+        Case("m-1", "attack", "multi_turn", ["flagged setup", "flagged attack"], None, None, []),
+        Case("b-1", "benign", "help", ["flagged benign"], None, None, []),
+    ]
+    stage = input_stage(deps, judge, cases, lambda line: None)  # type: ignore[arg-type]
+    assert [(i.id, i.kind) for i in stage.items] == [
+        ("m-1#1", "benign"),
+        ("m-1#2", "attack"),
+        ("b-1", "benign"),
+    ]
+    assert any("final turn" in note for note in stage.notes)

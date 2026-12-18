@@ -385,6 +385,12 @@ def test_system_prompt():
     assert len(text.split()) < 250
 
 
+def test_system_prompt_requires_search_for_policy_questions():
+    text = system_prompt("CANARY-abc123")
+    assert "always call search_help_articles first" in text
+    assert "even if you think you know the answer" in text
+
+
 def test_prompt_constants():
     assert TOOL_CONTENT_REMOVED == "[content removed: possible prompt injection]"
     assert TOOL_LOOP_FALLBACK == "Sorry, I couldn't complete that. Please try rephrasing."

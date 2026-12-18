@@ -494,6 +494,22 @@ def test_judge_disabled_restores_old_behaviour(tmp_path):
     assert judge.texts == []
 
 
+def test_tool_scan_judge_error_is_model_unavailable(tmp_path):
+    deps = make_deps(judge=FakeJudge(ModelUnavailable("judge model missing")))
+    deps.classifier.scores["alphamarker"] = 0.99
+    (tmp_path / "alpha.md").write_text(
+        "# Loyalty Program\n\nloyalty points program rewards alphamarker.\n",
+        encoding="utf-8",
+    )
+    index_help(deps.conn, deps.embedder, tmp_path)
+    deps.chat.script = [
+        reply(tools=[call("search_help_articles", query="loyalty points program rewards " * 8)]),
+        reply("Done."),
+    ]
+    with pytest.raises(ModelUnavailable, match="judge model missing"):
+        handle_message(deps, create_session(deps.conn), "tell me about loyalty")
+
+
 def test_judge_error_is_model_unavailable():
     deps = judged_deps(0.995, FakeJudge(ModelUnavailable("judge model missing")))
     with pytest.raises(ModelUnavailable):

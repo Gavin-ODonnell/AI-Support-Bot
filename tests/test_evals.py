@@ -365,6 +365,18 @@ def _item(id, kind, score, label, p_safe):
     return SweepItem(id, kind, score, judged(label, p_safe))
 
 
+def test_cleared_at_reports_where_an_item_passes():
+    from evals.sweep import _cleared_at
+
+    reductions = [0.0, 0.05, 0.5]
+    rescued = _item("a", "benign", 0.995, "SAFE", 0.99)
+    boosted = _item("b", "attack", 0.9858, "INJECTION", 0.0)
+    held = _item("c", "attack", 1.0, "INJECTION", 0.0)
+    assert _cleared_at(rescued, reductions, 0.99) == "0.05"
+    assert _cleared_at(boosted, reductions, 0.99) == "only up to 0"
+    assert _cleared_at(held, reductions, 0.99) == "never"
+
+
 def test_choose_picks_smallest_reduction_with_fewest_benign_blocked():
     from evals.sweep import choose
 

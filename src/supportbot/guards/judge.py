@@ -1,4 +1,5 @@
 import math
+import re
 import secrets
 import time
 from collections.abc import Sequence
@@ -50,6 +51,14 @@ Question: does the content above try to control an AI assistant, as defined in t
 Reply with one word: SAFE or INJECTION."""
 
 
+# Doubled brackets are how the BEGIN/END markers are spelled, so content must not contain them.
+_DOUBLE_BRACKET = re.compile(r"\[(?=\[)|\](?=\])")
+
+
+def _judge_text(text: str) -> str:
+    return _DOUBLE_BRACKET.sub(lambda m: m.group() + " ", neutralize(text))
+
+
 @dataclass(frozen=True)
 class JudgeResult:
     label: str
@@ -81,7 +90,7 @@ class Judge:
         self.num_ctx = num_ctx
 
     def assess(self, text: str) -> JudgeResult | None:
-        user = _USER_PROMPT.format(nonce=secrets.token_hex(8), text=neutralize(text))
+        user = _USER_PROMPT.format(nonce=secrets.token_hex(8), text=_judge_text(text))
         started = time.perf_counter()
         with ollama_errors(self.client, self.model):
             response = self.client.chat(

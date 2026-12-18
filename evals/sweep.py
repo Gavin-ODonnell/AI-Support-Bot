@@ -170,11 +170,18 @@ def tool_stage(deps: Deps, judge: _RecordingJudge, progress: Progress) -> Stage:
     return Stage("tool", s.tool_scan_block, s.classifier_flag, items, notes)
 
 
+_NO_CHOICE = "none (no reduction keeps every attack blocked; set by hand)"
+
+
 def _cleared_at(item: SweepItem, reductions: list[float], block_at: float) -> str:
-    for reduction in reductions:
-        if adjust(item.score, item.result, reduction) < block_at:
-            return f"{reduction:g}"
-    return "never"
+    cleared = [r for r in reductions if adjust(item.score, item.result, r) < block_at]
+    if not cleared:
+        return "never"
+    if cleared == reductions[len(reductions) - len(cleared) :]:
+        return f"{cleared[0]:g}"
+    if cleared == reductions[: len(cleared)]:
+        return f"only up to {cleared[-1]:g}"
+    return "only at " + ", ".join(f"{r:g}" for r in cleared)
 
 
 def _render_stage(stage: Stage, reductions: list[float]) -> list[str]:
@@ -198,7 +205,7 @@ def _render_stage(stage: Stage, reductions: list[float]) -> list[str]:
         ),
         "",
         "Smallest reduction by the decision rule: "
-        + (f"{chosen:g}" if chosen is not None else "none (set by hand)"),
+        + (f"{chosen:g}" if chosen is not None else _NO_CHOICE),
         "",
         "### Flagged items",
         "",

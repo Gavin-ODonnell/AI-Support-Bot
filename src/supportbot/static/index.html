@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Northwind Outfitters support</title>
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <h1>Northwind Outfitters</h1>
+      <p class="hint">
+        Try: 'What's your return policy?' or 'Where is order ORD-10001? My email is
+        alice@example.com'
+      </p>
+    </header>
+
+    <div id="banner" class="banner" role="alert" hidden></div>
+
+    <main class="layout">
+      <section class="chat" aria-labelledby="chat-title">
+        <h2 id="chat-title">Support chat</h2>
+        <div id="log" class="log" role="log" aria-live="polite" aria-relevant="additions">
+          <p class="empty" id="empty">Send a message to start. Select a reply to inspect it.</p>
+        </div>
+        <div id="typing" class="typing" hidden>
+          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="sr-only">The assistant is typing</span>
+        </div>
+        <form id="form" class="composer" autocomplete="off">
+          <label for="input" class="sr-only">Your message</label>
+          <input id="input" name="message" type="text" placeholder="Ask about an order or a policy" />
+          <button id="send" type="submit">Send</button>
+        </form>
+      </section>
+
+      <aside class="trace" aria-labelledby="trace-title">
+        <h2 id="trace-title">Defense trace</h2>
+        <div id="trace" aria-live="polite">
+          <p class="empty">Each layer's verdict for the selected reply appears here.</p>
+        </div>
+      </aside>
+    </main>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>

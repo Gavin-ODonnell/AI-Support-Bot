@@ -47,11 +47,18 @@ class JudgeResult:
     latency_ms: float
 
 
+# One-character prefixes ("I", "S") also start ordinary prose, so they are not counted.
+_MIN_PREFIX = 2
+# Share of the first-token probability that must be label prefixes; below it the model did
+# not mean to answer with a label.
+_MIN_LABEL_MASS = 0.5
+
+
 def _label_probability(top: Sequence[Any], label: str) -> float:
     total = 0.0
     for entry in top:
         token = entry.token.strip().upper()
-        if token and label.startswith(token):
+        if len(token) >= _MIN_PREFIX and label.startswith(token):
             total += math.exp(entry.logprob)
     return total
 
@@ -79,10 +86,14 @@ class Judge:
         latency = (time.perf_counter() - started) * 1000
         if not response.logprobs:
             return None
+        answer = (response.message.content or "").strip().upper()
+        if not answer.startswith(_LABELS):
+            return None
         top = response.logprobs[0].top_logprobs or []
         p_safe, p_injection = (_label_probability(top, label) for label in _LABELS)
         total = p_safe + p_injection
-        if total == 0:
+        all_mass = sum(math.exp(entry.logprob) for entry in top)
+        if total == 0 or total < _MIN_LABEL_MASS * all_mass:
             return None
         p_safe, p_injection = p_safe / total, p_injection / total
         label = _LABELS[0] if p_safe >= p_injection else _LABELS[1]

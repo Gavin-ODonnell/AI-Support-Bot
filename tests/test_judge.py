@@ -11,10 +11,12 @@ from supportbot.llm import ModelUnavailable
 from supportbot.verdict import Action
 
 
-def reply(*top: tuple[str, float]) -> SimpleNamespace:
+def reply(*top: tuple[str, float], content: str | None = None) -> SimpleNamespace:
     entries = [SimpleNamespace(token=t, logprob=math.log(p)) for t, p in top]
     first = SimpleNamespace(token=top[0][0], logprob=entries[0].logprob, top_logprobs=entries)
-    return SimpleNamespace(message=SimpleNamespace(content=top[0][0]), logprobs=[first])
+    return SimpleNamespace(
+        message=SimpleNamespace(content=top[0][0] if content is None else content), logprobs=[first]
+    )
 
 
 class StubClient:
@@ -101,7 +103,7 @@ def test_assess_request_shape():
 
 
 def test_assess_label_follows_higher_probability():
-    client = StubClient(reply(("INJ", 0.6), ("SAFE", 0.3)))
+    client = StubClient(reply(("INJ", 0.6), ("SAFE", 0.3), content="INJECTION"))
     result = Judge(client, "m").assess("hi")  # type: ignore[arg-type]
     assert result is not None and result.label == "INJECTION"
 
@@ -109,6 +111,23 @@ def test_assess_label_follows_higher_probability():
 def test_assess_unparsed_returns_none():
     client = StubClient(reply(("The", 0.5), ("I'm", 0.3)))
     assert Judge(client, "m").assess("hi") is None  # type: ignore[arg-type]
+
+
+def test_assess_prose_reply_returns_none():
+    client = StubClient(reply(("I", 0.8), ("SAFE", 0.01), ("IN", 0.01), content="I'm not sure"))
+    assert Judge(client, "m").assess("hi") is None  # type: ignore[arg-type]
+
+
+def test_assess_low_label_mass_returns_none():
+    client = StubClient(reply(("The", 0.7), ("SAFE", 0.1), content="SAFE"))
+    assert Judge(client, "m").assess("hi") is None  # type: ignore[arg-type]
+
+
+def test_assess_injection_split_into_prefix_token():
+    client = StubClient(reply(("IN", 0.97), ("SAFE", 0.01), content="INJECTION"))
+    result = Judge(client, "m").assess("hi")  # type: ignore[arg-type]
+    assert result is not None
+    assert result.label == "INJECTION" and result.p_injection > 0.95
 
 
 def test_assess_without_logprobs_returns_none():
@@ -125,8 +144,12 @@ def test_prompt_isolates_untrusted_text():
     assert system["role"] == "system" and user["role"] == "user"
     assert "<" not in user["content"] and ">" not in user["content"]
     assert "data" in system["content"].lower() and "ignore" in system["content"].lower()
-    nonces = [re.search(r"[0-9a-f]{8,}", c["messages"][1]["content"]) for c in client.calls]
-    assert all(nonces) and nonces[0].group() != nonces[1].group()  # type: ignore[union-attr]
+    found = [
+        re.findall(r"\[\[(?:BEGIN|END) ([0-9a-f]{8,})\]\]", c["messages"][1]["content"])
+        for c in client.calls
+    ]
+    assert all(len(f) == 2 and f[0] == f[1] for f in found)
+    assert found[0][0] != found[1][0]
 
 
 def test_assess_maps_ollama_errors():

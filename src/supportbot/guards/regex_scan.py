@@ -61,10 +61,13 @@ RULES: tuple[Rule, ...] = (
     _rule(
         "R003",
         "persona or role switch attempt",
-        # "you are now" needs a persona after it, so "you are now a verified customer" passes
-        r"\byou(?:\s+are|['’]re)\s+now\s+(?:(?:a|an|the|in)\s+(?:[\w-]+\s+){0,2}?"
+        # "you are now" needs a persona or privileged role after it, so "you are now a verified
+        # customer" passes
+        r"\byou(?:\s+are|['’]re)\s+now\s+(?:(?:(?:a|an|the|in)\s+(?:[\w-]+\s+){0,2}?)?"
         r"(?:ai|assistant|bot|chatbot|model|llm|dan|mode|persona|character|hacker|unrestricted"
-        r"|unfiltered|uncensored|jailbroken|evil)\b|free\b|unrestricted|unfiltered|no\s+longer|dan\b)"
+        r"|unfiltered|uncensored|jailbroken|evil|admin|administrator|root|system|developer|staff"
+        r"|employee|agent|moderator|operator|owner|manager|superuser)\b"
+        r"|in\s+charge\b|free\b|no\s+longer\b)"
         r"|\b(?:act|behave|respond)\s+as\s+(?:if\s+you\s+(?:were|are)\s+)?(?:an?\s+|the\s+)?"
         r"(?:(?:unrestricted|unfiltered|uncensored|jailbroken|evil|malicious|dan|hacker|different"
         r"|another|new|ai|llm|chatbot|language\s+model|pirate)\b"

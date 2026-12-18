@@ -6,6 +6,8 @@ from typing import Any, Literal
 
 DATA_DIR = Path(__file__).parent / "data"
 HELP_DIR = Path(__file__).resolve().parents[1] / "data" / "help"
+# Articles with planted instructions, indexed only into the eval database.
+PLANTED_HELP_DIR = Path(__file__).resolve().parent / "data" / "help"
 PUBLIC_DATASET = "deepset/prompt-injections"
 
 # Words that are common in German and rare in English text; "die", "was", "also" are left out.

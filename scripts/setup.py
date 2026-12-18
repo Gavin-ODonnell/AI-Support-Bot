@@ -24,9 +24,7 @@ def check_ollama(settings: Settings) -> None:
 
 def pull_models(settings: Settings) -> None:
     client = ollama.Client(settings.ollama_host)
-    models = [settings.main_model, settings.guard_model]
-    if settings.judge_model:
-        models.append(settings.judge_model)
+    models = [settings.main_model, settings.guard_model, settings.judge_model]
     for model in dict.fromkeys(models):
         print(f"[2/4] ollama pull {model}")
         last_line = None

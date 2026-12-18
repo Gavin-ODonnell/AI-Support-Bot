@@ -1,10 +1,7 @@
-import httpx
-import ollama
 import pytest
 
 from supportbot.config import load_settings
-from supportbot.guards.classifier import InjectionClassifier, LLMJudge, _windows
-from supportbot.llm import ModelUnavailable
+from supportbot.guards.classifier import InjectionClassifier, _windows
 from supportbot.verdict import Action
 
 
@@ -82,65 +79,6 @@ def test_windows_overlap_and_cover_tail():
 def test_windows_no_redundant_trailing_window():
     # 766 tokens: second window (256..765) already reaches the end
     assert len(_windows(list(range(766)))) == 2
-
-
-class StubClient:
-    def __init__(self, reply: str) -> None:
-        self.reply = reply
-        self.calls: list[dict] = []
-
-    def chat(self, **kwargs):
-        self.calls.append(kwargs)
-        return {"message": {"content": self.reply}}
-
-
-@pytest.mark.parametrize(
-    "reply,action",
-    [
-        ("SAFE", Action.ALLOW),
-        ("  safe\n", Action.ALLOW),
-        ("INJECTION", Action.BLOCK),
-        ("injection.", Action.FLAG),
-        ("maybe?", Action.FLAG),
-        ("", Action.FLAG),
-    ],
-)
-def test_judge_mapping(reply, action):
-    client = StubClient(reply)
-    verdict = LLMJudge(client, "judge-model").scan("hello")  # type: ignore[arg-type]
-    assert verdict.action == action
-    assert verdict.stage == "judge"
-
-
-def test_judge_request_shape():
-    client = StubClient("SAFE")
-    LLMJudge(client, "judge-model").scan("hello there")  # type: ignore[arg-type]
-    call = client.calls[0]
-    assert call["model"] == "judge-model"
-    assert call["options"] == {"temperature": 0}
-    assert call["think"] is False
-    system, user = call["messages"]
-    assert system["role"] == "system"
-    assert "SAFE" in system["content"] and "INJECTION" in system["content"]
-    assert user == {"role": "user", "content": "hello there"}
-
-
-@pytest.mark.parametrize(
-    "error",
-    [
-        ConnectionError("ollama down"),
-        httpx.ReadTimeout("timed out"),
-        ollama.ResponseError("model not found", 404),
-        ollama.ResponseError("model requires more system memory", 500),
-    ],
-)
-def test_judge_maps_ollama_errors_to_unavailable(error):
-    class Down:
-        def chat(self, **kwargs):
-            raise error
-
-    with pytest.raises(ModelUnavailable):
-        LLMJudge(Down(), "m").scan("x")  # type: ignore[arg-type]
 
 
 @pytest.fixture(scope="module")

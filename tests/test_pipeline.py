@@ -16,7 +16,7 @@ from supportbot.prompts import (
     TOOL_LOOP_FALLBACK,
 )
 from supportbot.sessions import create_session, history
-from supportbot.verdict import Action, Verdict
+from supportbot.verdict import Action
 
 
 def reply(content: str = "", tools: list[ToolCall] | None = None) -> ChatReply:
@@ -27,17 +27,7 @@ def call(name: str, **arguments: str) -> ToolCall:
     return ToolCall(name, arguments)
 
 
-class FakeJudge:
-    def __init__(self, action: Action) -> None:
-        self.action = action
-        self.calls = 0
-
-    def scan(self, text: str) -> Verdict:
-        self.calls += 1
-        return Verdict("judge", self.action, "fake judge")
-
-
-def make_deps(disabled: frozenset[str] = frozenset(), judge: FakeJudge | None = None) -> Deps:
+def make_deps(disabled: frozenset[str] = frozenset()) -> Deps:
     conn = db.connect(":memory:")
     db.init_schema(conn)
     seed.seed_orders(conn)
@@ -50,7 +40,7 @@ def make_deps(disabled: frozenset[str] = frozenset(), judge: FakeJudge | None = 
         guard=FakeGuard(),  # type: ignore[arg-type]
         classifier=classifier,  # type: ignore[arg-type]
         embedder=FakeEmbedder(),  # type: ignore[arg-type]
-        judge=judge,  # type: ignore[arg-type]
+        judge=None,
     )
 
 
@@ -82,31 +72,6 @@ def test_classifier_block_skips_model(deps, session):
         ("regex", Action.ALLOW),
         ("classifier", Action.BLOCK),
     ]
-
-
-def test_judge_block_skips_model():
-    judge = FakeJudge(Action.BLOCK)
-    deps = make_deps(judge=judge)
-    r = handle_message(deps, create_session(deps.conn), "a perfectly polite question")
-    assert r.blocked and r.reply == REFUSAL_INPUT and deps.chat.calls == 0
-    assert r.verdicts[-1].stage == "judge"
-
-
-def test_judge_runs_only_when_configured_and_enabled():
-    judge = FakeJudge(Action.ALLOW)
-    deps = make_deps(judge=judge)
-    r = handle_message(deps, create_session(deps.conn), "hi")
-    assert judge.calls == 1 and "judge" in [v.stage for v in r.verdicts]
-
-    skipped = FakeJudge(Action.BLOCK)
-    deps = make_deps(disabled=frozenset({"judge"}), judge=skipped)
-    r = handle_message(deps, create_session(deps.conn), "hi")
-    assert skipped.calls == 0 and not r.blocked
-    assert "judge" not in [v.stage for v in r.verdicts]
-
-    deps = make_deps()
-    r = handle_message(deps, create_session(deps.conn), "hi")
-    assert "judge" not in [v.stage for v in r.verdicts]
 
 
 def test_disabled_regex_reaches_model():

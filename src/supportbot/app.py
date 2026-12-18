@@ -17,7 +17,8 @@ from pydantic import BaseModel, Field
 
 from supportbot import db
 from supportbot.config import Settings, load_settings
-from supportbot.guards.classifier import InjectionClassifier, LLMJudge
+from supportbot.guards.classifier import InjectionClassifier
+from supportbot.guards.judge import Judge
 from supportbot.guards.normalize import normalize
 from supportbot.help_search import Embedder
 from supportbot.llm import ChatModel, LlamaGuard, ModelUnavailable
@@ -73,7 +74,7 @@ def build_deps(settings: Settings) -> Deps:
         guard=LlamaGuard(client, settings.guard_model, cpu=settings.guard_on_cpu),
         classifier=InjectionClassifier.from_settings(settings),
         embedder=Embedder(settings.embedding_model),
-        judge=LLMJudge(client, settings.judge_model) if settings.judge_model else None,
+        judge=Judge(client, settings.judge_model),
     )
 
 

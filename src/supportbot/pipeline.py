@@ -4,7 +4,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from supportbot.config import Settings
-from supportbot.guards.classifier import InjectionClassifier, LLMJudge
+from supportbot.guards.classifier import InjectionClassifier
+from supportbot.guards.judge import Judge
 from supportbot.guards.normalize import normalize
 from supportbot.guards.output_scan import scan_output_guard, scan_output_regex
 from supportbot.guards.regex_scan import scan_input
@@ -34,7 +35,7 @@ class Deps:
     guard: LlamaGuard
     classifier: InjectionClassifier
     embedder: Embedder
-    judge: LLMJudge | None
+    judge: Judge | None
 
 
 @dataclass(frozen=True)
@@ -79,13 +80,13 @@ def _run_steps(deps: Deps, steps: list[Step]) -> list[Verdict]:
 
 
 def _scan_input(deps: Deps, text: str) -> list[Verdict]:
-    steps: list[Step] = [
-        ("regex", lambda: scan_input(text)),
-        ("classifier", lambda: deps.classifier.scan(text, "classifier")),
-    ]
-    if (judge := deps.judge) is not None:
-        steps.append(("judge", lambda: judge.scan(text)))
-    return _run_steps(deps, steps)
+    return _run_steps(
+        deps,
+        [
+            ("regex", lambda: scan_input(text)),
+            ("classifier", lambda: deps.classifier.scan(text, "classifier")),
+        ],
+    )
 
 
 def _scan_output(deps: Deps, session: Session, text: str, reply: str) -> list[Verdict]:

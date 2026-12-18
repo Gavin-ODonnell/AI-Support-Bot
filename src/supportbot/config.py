@@ -32,7 +32,9 @@ class Settings:
     classifier_flag: float
     tool_scan_block: float
     embedding_model: str
-    judge_model: str | None
+    judge_model: str
+    judge_reduction_input: float
+    judge_reduction_tool: float
     ollama_host: str
     host: str
     num_ctx: int
@@ -73,7 +75,9 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         # some clean help text (decision 0007).
         tool_scan_block=0.9,
         embedding_model="BAAI/bge-small-en-v1.5",
-        judge_model=env.get("SUPPORTBOT_JUDGE_MODEL") or None,
+        judge_model=env.get("SUPPORTBOT_JUDGE_MODEL") or main_model,
+        judge_reduction_input=0.05,
+        judge_reduction_tool=0.15,
         ollama_host=env.get("OLLAMA_HOST", "http://localhost:11434"),
         host=env.get("SUPPORTBOT_HOST", "127.0.0.1"),
         num_ctx=8192,

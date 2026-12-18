@@ -5,12 +5,10 @@ import time
 from datetime import date
 from pathlib import Path
 
-import ollama
-
 from evals import corpora, report, runner
 from evals.runner import Scan
 from supportbot.config import Settings, load_settings
-from supportbot.guards.classifier import InjectionClassifier, LLMJudge
+from supportbot.guards.classifier import InjectionClassifier
 from supportbot.help_search import Embedder
 from supportbot.llm import ModelUnavailable
 
@@ -55,8 +53,7 @@ def _meta(settings: Settings, cases: dict[str, int], limit: int | None) -> dict:
         "classifier": settings.classifier_model,
         "embeddings": settings.embedding_model,
     }
-    if settings.judge_model:
-        models["judge"] = settings.judge_model
+    models["judge"] = settings.judge_model
     return {
         "date": date.today().isoformat(),
         "profile": settings.profile,
@@ -83,9 +80,6 @@ def main(argv: list[str] | None = None) -> int:
     classifier = InjectionClassifier.from_settings(settings)
     embedder = Embedder(settings.embedding_model)
     extra: dict[str, Scan] = {}
-    if settings.judge_model:
-        judge = LLMJudge(ollama.Client(host=settings.ollama_host), settings.judge_model)
-        extra["judge"] = judge.scan
     if args.compare_classifiers and (prompt_guard := _prompt_guard(notes)):
         extra["promptguard"] = lambda text: prompt_guard.scan(text, "promptguard")
 

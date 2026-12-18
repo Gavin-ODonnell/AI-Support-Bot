@@ -22,3 +22,11 @@ def normalize(text: str) -> str:
     text = "".join(ch for ch in text if not _drop(ch))
     lines = (_INLINE_WS.sub(" ", line).strip() for line in text.split("\n"))
     return "\n".join(lines).strip()
+
+
+# Without angle brackets no special token or BEGIN/END delimiter can be spelled.
+_ANGLES = str.maketrans({"<": "\u2039", ">": "\u203a"})
+
+
+def neutralize(text: str) -> str:
+    return normalize(text).translate(_ANGLES)

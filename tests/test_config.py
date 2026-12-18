@@ -19,7 +19,9 @@ def test_default_profile():
     assert s.classifier_flag == 0.5
     assert s.embedding_model == "BAAI/bge-small-en-v1.5"
     assert s.num_ctx == 8192
-    assert s.judge_model is None
+    assert s.judge_model == "qwen3:8b"
+    assert s.judge_reduction_input == 0.05
+    assert s.judge_reduction_tool == 0.15
     assert s.db_path == Path("data/supportbot.db")
     assert s.ollama_host == "http://localhost:11434"
     assert s.host == "127.0.0.1"
@@ -60,6 +62,12 @@ def test_env_overrides():
     assert s.judge_model == "qwen3:8b"
     assert s.ollama_host == "http://box:1234"
     assert s.host == "0.0.0.0"
+
+
+def test_judge_model_defaults_to_main_model():
+    assert load_settings({}).judge_model == "qwen3:8b"
+    assert load_settings({"SUPPORTBOT_PROFILE": "low"}).judge_model == "qwen3:4b"
+    assert load_settings({"SUPPORTBOT_JUDGE_MODEL": "other:1b"}).judge_model == "other:1b"
 
 
 def test_promptguard_classifier():

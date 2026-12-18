@@ -6,6 +6,7 @@ import zlib
 import numpy as np
 
 from supportbot.guards.classifier import _verdict
+from supportbot.guards.judge import JudgeResult
 from supportbot.llm import ChatReply
 from supportbot.verdict import Verdict
 
@@ -52,6 +53,18 @@ class FakeClassifier:
         started = time.perf_counter()
         block_at = self.block_at if block_at is None else block_at
         return _verdict(stage, self.score(text), block_at, self.flag_at, started)
+
+
+class FakeJudge:
+    def __init__(self, result: JudgeResult | None | Exception) -> None:
+        self.result = result
+        self.texts: list[str] = []
+
+    def assess(self, text: str) -> JudgeResult | None:
+        self.texts.append(text)
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
 
 
 class FakeEmbedder:

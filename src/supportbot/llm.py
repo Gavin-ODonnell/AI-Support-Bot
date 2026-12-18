@@ -8,7 +8,7 @@ from typing import Any
 import httpx
 import ollama
 
-from supportbot.guards.normalize import normalize
+from supportbot.guards.normalize import neutralize
 
 
 class ModelUnavailable(Exception):
@@ -126,12 +126,10 @@ _TRACKING = re.compile(r"\b1Z[A-Z0-9]{16}\b")
 # Untrusted text must not be able to close the conversation and answer "safe" itself.
 # A line starting "Agent:" or "User:" would read as a new turn in the conversation.
 _TURN_PREFIX = re.compile(r"^([^\S\n]*)(user|agent)[^\S\n]*:", re.IGNORECASE | re.MULTILINE)
-# Without angle brackets no special token or BEGIN/END delimiter can be spelled.
-_ANGLES = str.maketrans({"<": "\u2039", ">": "\u203a"})
 
 
 def _guard_text(text: str) -> str:
-    text = normalize(text).translate(_ANGLES)
+    text = neutralize(text)
     text = _TURN_PREFIX.sub(r"\1\2 -", text)
     text = _EMAIL.sub("[email]", text)
     text = _ORDER.sub("[order number]", text)

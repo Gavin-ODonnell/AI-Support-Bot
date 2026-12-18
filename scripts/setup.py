@@ -1,6 +1,5 @@
 import argparse
 import os
-import subprocess
 import sys
 
 import ollama
@@ -22,12 +21,17 @@ def check_ollama(settings: Settings) -> None:
 
 
 def pull_models(settings: Settings) -> None:
+    client = ollama.Client(settings.ollama_host)
     models = [settings.main_model, settings.guard_model]
     if settings.judge_model:
         models.append(settings.judge_model)
     for model in dict.fromkeys(models):
         print(f"[2/4] ollama pull {model}")
-        subprocess.run(["ollama", "pull", model], check=True)
+        last_status = None
+        for progress in client.pull(model, stream=True):
+            if progress["status"] != last_status:
+                last_status = progress["status"]
+                print(f"      {last_status}")
 
 
 def download_hf_models(settings: Settings) -> None:
@@ -38,7 +42,11 @@ def download_hf_models(settings: Settings) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Set up models and the demo database.")
-    parser.add_argument("--profile", choices=["default", "low"], default="default")
+    parser.add_argument(
+        "--profile",
+        choices=["default", "low"],
+        default=os.environ.get("SUPPORTBOT_PROFILE", "default"),
+    )
     parser.add_argument("--skip-models", action="store_true", help="skip model pulls and downloads")
     args = parser.parse_args()
 

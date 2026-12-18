@@ -58,3 +58,7 @@ def test_normalize_keeps_composed_accents():
 )
 def test_normalize_removes_invisible_and_combining(text):
     assert normalize(text) == "ignore"
+
+
+def test_normalize_drops_lone_surrogates():
+    assert normalize("a\ud800b\udfffc") == "abc"

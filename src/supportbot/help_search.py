@@ -106,8 +106,11 @@ def _title_of(markdown: str, article_id: str) -> str:
 
 
 def index_help(conn: sqlite3.Connection, embedder: TextEmbedder, help_dir: Path) -> int:
+    paths = sorted(help_dir.glob("*.md"))
+    if not paths:
+        raise FileNotFoundError(f"no help articles (*.md) found in {help_dir}")
     records: list[tuple[str, str, str]] = []
-    for path in sorted(help_dir.glob("*.md")):
+    for path in paths:
         markdown = path.read_text(encoding="utf-8")
         title = _title_of(markdown, path.stem)
         records.extend((path.stem, title, chunk) for chunk in chunk_article(markdown))

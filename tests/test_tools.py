@@ -375,10 +375,32 @@ def test_chat_connection_failure(error):
     assert str(exc.value) == "Cannot reach Ollama at http://localhost:1. Is it running?"
 
 
-def test_chat_other_response_errors_propagate():
-    client = StubClient(error=ollama.ResponseError("boom", 500))
-    with pytest.raises(ollama.ResponseError):
+def test_chat_other_response_errors_are_unavailable():
+    error = ollama.ResponseError("model requires more system memory than is available", 500)
+    with pytest.raises(ModelUnavailable) as exc:
+        ChatModel(StubClient(error=error), "qwen3:8b", 8192).chat([], [])
+    assert str(exc.value) == (
+        "Ollama could not run qwen3:8b: model requires more system memory than is available"
+    )
+
+
+@pytest.mark.parametrize(
+    "error", [httpx.ReadTimeout("timed out"), httpx.RemoteProtocolError("disconnected")]
+)
+def test_chat_transport_errors_are_unavailable(error):
+    client = ollama.Client(host="http://localhost:1")
+    client.chat = StubClient(error=error).chat  # type: ignore[method-assign]
+    with pytest.raises(ModelUnavailable) as exc:
         ChatModel(client, "qwen3:8b", 8192).chat([], [])
+    assert str(exc.value) == (
+        f"Request to Ollama at http://localhost:1 failed ({type(error).__name__})."
+    )
+
+
+def test_llamaguard_transport_error_is_unavailable():
+    client = StubClient(error=httpx.ReadTimeout("timed out"))
+    with pytest.raises(ModelUnavailable):
+        LlamaGuard(client, "llama-guard3:1b", cpu=True).check("q", "a")
 
 
 def test_system_prompt():

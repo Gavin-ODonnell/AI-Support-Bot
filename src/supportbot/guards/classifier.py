@@ -4,6 +4,7 @@ from typing import Any
 import ollama
 
 from supportbot.config import Settings
+from supportbot.llm import ollama_errors
 from supportbot.verdict import Action, Verdict
 
 _WINDOW = 510  # 512 minus the two special tokens
@@ -104,15 +105,16 @@ class LLMJudge:
 
     def scan(self, text: str) -> Verdict:
         started = time.perf_counter()
-        response = self.client.chat(
-            model=self.model,
-            messages=[
-                {"role": "system", "content": _JUDGE_PROMPT},
-                {"role": "user", "content": text},
-            ],
-            options={"temperature": 0},
-            think=False,
-        )
+        with ollama_errors(self.client, self.model):
+            response = self.client.chat(
+                model=self.model,
+                messages=[
+                    {"role": "system", "content": _JUDGE_PROMPT},
+                    {"role": "user", "content": text},
+                ],
+                options={"temperature": 0},
+                think=False,
+            )
         answer = (response["message"]["content"] or "").strip().upper()
         latency = (time.perf_counter() - started) * 1000
         if answer == "SAFE":

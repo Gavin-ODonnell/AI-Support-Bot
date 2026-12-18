@@ -1,7 +1,10 @@
+import httpx
+import ollama
 import pytest
 
 from supportbot.config import load_settings
 from supportbot.guards.classifier import InjectionClassifier, LLMJudge, _windows
+from supportbot.llm import ModelUnavailable
 from supportbot.verdict import Action
 
 
@@ -122,12 +125,21 @@ def test_judge_request_shape():
     assert user == {"role": "user", "content": "hello there"}
 
 
-def test_judge_propagates_connection_errors():
+@pytest.mark.parametrize(
+    "error",
+    [
+        ConnectionError("ollama down"),
+        httpx.ReadTimeout("timed out"),
+        ollama.ResponseError("model not found", 404),
+        ollama.ResponseError("model requires more system memory", 500),
+    ],
+)
+def test_judge_maps_ollama_errors_to_unavailable(error):
     class Down:
         def chat(self, **kwargs):
-            raise ConnectionError("ollama down")
+            raise error
 
-    with pytest.raises(ConnectionError):
+    with pytest.raises(ModelUnavailable):
         LLMJudge(Down(), "m").scan("x")  # type: ignore[arg-type]
 
 

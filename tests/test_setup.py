@@ -30,6 +30,41 @@ def test_pull_models_uses_client_at_configured_host(monkeypatch):
     assert clients[0].pulled == ["qwen3:8b", "llama-guard3:1b"]
 
 
+def test_pull_shows_progress_in_ten_percent_steps(monkeypatch, capsys):
+    class Progress(FakeOllama):
+        def pull(self, model, stream=False):
+            yield {"status": "pulling manifest"}
+            for done in (0, 5, 12, 19, 55, 100):
+                yield {"status": "pulling abc123", "total": 100, "completed": done}
+            yield {"status": "success"}
+
+    monkeypatch.setattr(setup.ollama, "Client", Progress)
+    setup.pull_models(load_settings({}))
+    lines = [line.strip() for line in capsys.readouterr().out.splitlines()]
+    assert lines[1:9] == [
+        "pulling manifest",
+        "pulling abc123: 0%",
+        "pulling abc123: 10%",
+        "pulling abc123: 50%",
+        "pulling abc123: 100%",
+        "success",
+        "[2/4] ollama pull llama-guard3:1b",
+        "pulling manifest",
+    ]
+
+
+def test_hf_downloads_skip_unused_weight_formats(monkeypatch):
+    calls = []
+    monkeypatch.setattr(setup, "snapshot_download", lambda model, **kw: calls.append((model, kw)))
+    setup.download_hf_models(load_settings({}))
+    assert [model for model, _ in calls] == [
+        "protectai/deberta-v3-base-prompt-injection-v2",
+        "BAAI/bge-small-en-v1.5",
+    ]
+    for _, kwargs in calls:
+        assert {"onnx/*", "*.onnx", "*.bin"} <= set(kwargs["ignore_patterns"])
+
+
 @pytest.mark.parametrize(
     ("env", "argv", "expected"),
     [

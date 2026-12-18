@@ -28,16 +28,20 @@ class ChatReply:
 
 
 @contextmanager
-def _ollama_errors(client: ollama.Client, model: str) -> Iterator[None]:
+def ollama_errors(client: ollama.Client, model: str) -> Iterator[None]:
+    host = getattr(getattr(client, "_client", None), "base_url", "the configured host")
     try:
         yield
     except ollama.ResponseError as e:
-        if e.status_code != 404:
-            raise
-        raise ModelUnavailable(f"Model {model} is not available. Run: ollama pull {model}") from e
+        if e.status_code == 404:
+            raise ModelUnavailable(
+                f"Model {model} is not available. Run: ollama pull {model}"
+            ) from e
+        raise ModelUnavailable(f"Ollama could not run {model}: {e.error}") from e
     except (ConnectionError, httpx.ConnectError) as e:
-        host = getattr(getattr(client, "_client", None), "base_url", "the configured host")
         raise ModelUnavailable(f"Cannot reach Ollama at {host}. Is it running?") from e
+    except httpx.TransportError as e:
+        raise ModelUnavailable(f"Request to Ollama at {host} failed ({type(e).__name__}).") from e
 
 
 def _arguments(raw: Any) -> dict[str, Any]:
@@ -56,7 +60,7 @@ class ChatModel:
         self.num_ctx = num_ctx
 
     def chat(self, messages: list[dict], tools: list[dict]) -> ChatReply:
-        with _ollama_errors(self.client, self.model):
+        with ollama_errors(self.client, self.model):
             response = self.client.chat(
                 model=self.model,
                 messages=messages,
@@ -147,7 +151,7 @@ class LlamaGuard:
         prompt = _GUARD_PROMPT.format(
             categories=_GUARD_CATEGORIES, user=_guard_text(user_text), reply=_guard_text(reply)
         )
-        with _ollama_errors(self.client, self.model):
+        with ollama_errors(self.client, self.model):
             response = self.client.generate(
                 model=self.model, prompt=prompt, raw=True, options=options
             )

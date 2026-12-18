@@ -131,6 +131,17 @@ def test_index_help_rejects_article_without_title(tmp_path):
         index_help(new_conn(), BagOfWordsEmbedder(), tmp_path)
 
 
+def test_index_help_rejects_missing_dir(tmp_path):
+    with pytest.raises(FileNotFoundError, match="no help articles"):
+        index_help(new_conn(), BagOfWordsEmbedder(), tmp_path / "missing")
+
+
+def test_index_help_rejects_dir_without_articles(tmp_path):
+    (tmp_path / "notes.txt").write_text("not an article", encoding="utf-8")
+    with pytest.raises(FileNotFoundError, match="no help articles"):
+        index_help(new_conn(), BagOfWordsEmbedder(), tmp_path)
+
+
 def indexed_small(tmp_path):
     write_articles(tmp_path, SMALL)
     conn = new_conn()

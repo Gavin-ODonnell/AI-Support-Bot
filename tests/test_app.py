@@ -143,6 +143,20 @@ def test_model_unavailable_is_503():
         assert response.json() == {"detail": text}
 
 
+def test_lone_surrogate_in_message_is_422_not_500():
+    with make_client()[0] as client:
+        sid = new_session(client)
+        # json= cannot send this: a lone surrogate only exists as a JSON escape.
+        body = '{"session_id": "' + sid + '", "message": "hi \\ud800 there"}'
+        response = client.post(
+            "/api/chat", content=body, headers={"content-type": "application/json"}
+        )
+        assert response.status_code == 422
+        [error] = response.json()["detail"]
+        assert error["loc"] == ["body", "message"]
+        assert "input" not in error
+
+
 def test_index_and_static():
     with make_client()[0] as client:
         index = client.get("/")

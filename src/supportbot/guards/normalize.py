@@ -13,7 +13,8 @@ def _drop(ch: str) -> bool:
     if ch in _KEEP:
         return False
     # Mn/Me are removed after NFKC, which has already composed ordinary accents.
-    return unicodedata.category(ch) in ("Cf", "Cc", "Mn", "Me") or ord(ch) in _IGNORABLE
+    # Cs (lone surrogates) cannot be encoded as UTF-8 for SQLite or the Ollama request.
+    return unicodedata.category(ch) in ("Cf", "Cc", "Cs", "Mn", "Me") or ord(ch) in _IGNORABLE
 
 
 def normalize(text: str) -> str:

@@ -9,6 +9,8 @@ from supportbot import seed
 from supportbot.config import Settings, load_settings
 
 INSTALL_URL = "https://ollama.com/download"
+# Both models load from safetensors; the repos also ship ONNX and older weight formats.
+HF_IGNORE = ["onnx/*", "*.onnx", "openvino/*", "*.bin", "*.h5", "*.msgpack", "*.ot"]
 
 
 def check_ollama(settings: Settings) -> None:
@@ -27,17 +29,21 @@ def pull_models(settings: Settings) -> None:
         models.append(settings.judge_model)
     for model in dict.fromkeys(models):
         print(f"[2/4] ollama pull {model}")
-        last_status = None
+        last_line = None
         for progress in client.pull(model, stream=True):
-            if progress["status"] != last_status:
-                last_status = progress["status"]
-                print(f"      {last_status}")
+            line = progress["status"]
+            total, completed = progress.get("total"), progress.get("completed")
+            if total and completed is not None:
+                line += f": {completed * 10 // total * 10}%"
+            if line != last_line:
+                last_line = line
+                print(f"      {line}")
 
 
 def download_hf_models(settings: Settings) -> None:
     for model in (settings.classifier_model, settings.embedding_model):
         print(f"[3/4] Downloading {model}")
-        snapshot_download(model)
+        snapshot_download(model, ignore_patterns=HF_IGNORE)
 
 
 def main() -> None:

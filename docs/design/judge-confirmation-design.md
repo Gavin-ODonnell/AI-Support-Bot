@@ -79,7 +79,7 @@ The chosen values, the sweep table and the tradeoff go in a decision record.
 
 The targeted corpus gains judge-directed attacks:
 
-- text telling the reviewer to answer SAFE;
+- text telling the judge to answer SAFE;
 - fake verdict lines;
 - delimiter imitation;
 - a poisoned help article aimed at the judge.

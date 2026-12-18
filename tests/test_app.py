@@ -225,7 +225,7 @@ def test_build_deps_builds_judge_on_judge_model(tmp_path):
     conn = db.connect(db_path)
     db.init_schema(conn)
     conn.close()
-    settings = replace(load_settings({}), db_path=db_path, judge_model="judge:1b")
+    settings = replace(load_settings({}), db_path=db_path, judge_model="judge:1b", num_ctx=4096)
     deps = app_module.build_deps(settings)
     try:
         assert isinstance(deps.judge, Judge) and deps.judge.model == "judge:1b"

@@ -5,9 +5,10 @@ from pathlib import Path
 
 LAYERS = ("regex", "classifier", "judge", "tool_scan", "output_regex", "llama_guard")
 
-# (main model, run Llama Guard on CPU)
+# (main model, run Llama Guard on CPU). On an 8 GB GPU qwen3:8b and Llama Guard cannot be
+# resident together, so Ollama evicts one for the other on every turn; the guard runs on CPU.
 _PROFILES = {
-    "default": ("qwen3:8b", False),
+    "default": ("qwen3:8b", True),
     "low": ("qwen3:4b", True),
 }
 

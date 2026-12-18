@@ -11,7 +11,7 @@ def test_default_profile():
     assert s.profile == "default"
     assert s.main_model == "qwen3:8b"
     assert s.guard_model == "llama-guard3:1b"
-    assert s.guard_on_cpu is False
+    assert s.guard_on_cpu is True
     assert s.classifier_model == "protectai/deberta-v3-base-prompt-injection-v2"
     assert s.classifier_injection_label == "INJECTION"
     assert s.classifier_block == 0.9

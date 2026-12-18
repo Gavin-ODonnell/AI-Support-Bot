@@ -20,7 +20,7 @@ def test_default_profile():
     assert s.embedding_model == "BAAI/bge-small-en-v1.5"
     assert s.num_ctx == 8192
     assert s.judge_model == "qwen3:8b"
-    assert s.judge_reduction_input == 0.0
+    assert s.judge_reduction_input == 0.02
     assert s.judge_reduction_tool == 0.1
     assert s.db_path == Path("data/supportbot.db")
     assert s.ollama_host == "http://localhost:11434"

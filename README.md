@@ -206,7 +206,7 @@ uv sync --group eval
 uv run python -m evals --update-readme
 ```
 
-It runs public and targeted attack corpora and a benign corpus through each layer and through the full pipeline with each layer disabled in turn. A full run took 57 minutes on the machine above. `--limit N` caps each corpus, `--skip-e2e` runs only the layer scan, and `--compare-classifiers` also scans with Prompt Guard 2 when it is available. Results are written to `evals/results/latest.md` and `evals/results/latest.json`.
+It runs public and targeted attack corpora and a benign corpus through each layer and through the full pipeline with each layer disabled in turn. A full run took 1 h 15 min on the machine above. `--limit N` caps each corpus, `--skip-e2e` runs only the layer scan, and `--compare-classifiers` also scans with Prompt Guard 2 when it is available. Results are written to `evals/results/latest.md` and `evals/results/latest.json`.
 
 ## Contributing
 

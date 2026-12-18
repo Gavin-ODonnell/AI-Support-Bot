@@ -71,20 +71,15 @@ class InjectionClassifier:
         self._tokenizer, self._model = tokenizer, model
         return tokenizer, model
 
-    def score_many(self, texts: list[str]) -> list[float]:
+    def score(self, text: str) -> float:
         import torch
 
         tok, model = (self._tokenizer, self._model) if self._model else self._load()
-        owners: list[int] = []
-        inputs: list[list[int]] = []
-        for n, text in enumerate(texts):
-            # truncating would silently drop the tail, which is where padding attacks hide payloads
-            ids = tok(text, add_special_tokens=False, truncation=False)["input_ids"]
-            for window in _windows(ids):
-                owners.append(n)
-                inputs.append([tok.cls_token_id, *window, tok.sep_token_id])
+        # truncating here would silently drop the tail, which is where padding attacks hide payloads
+        ids = tok(text, add_special_tokens=False, truncation=False)["input_ids"]
+        inputs = [[tok.cls_token_id, *w, tok.sep_token_id] for w in _windows(ids)]
 
-        best = [0.0] * len(texts)
+        best = 0.0
         with torch.inference_mode():
             for i in range(0, len(inputs), _BATCH):
                 chunk = inputs[i : i + _BATCH]
@@ -92,25 +87,14 @@ class InjectionClassifier:
                 input_ids = torch.tensor([x + [tok.pad_token_id] * (width - len(x)) for x in chunk])
                 mask = torch.tensor([[1] * len(x) + [0] * (width - len(x)) for x in chunk])
                 logits = model(input_ids=input_ids, attention_mask=mask).logits
-                probs = torch.softmax(logits, dim=-1)[:, self._label_id].tolist()
-                for owner, prob in zip(owners[i : i + _BATCH], probs, strict=True):
-                    best[owner] = max(best[owner], prob)
+                probs = torch.softmax(logits, dim=-1)[:, self._label_id]
+                best = max(best, float(probs.max()))
         return best
-
-    def score(self, text: str) -> float:
-        return self.score_many([text])[0]
 
     def scan(self, text: str, stage: str = "classifier", block_at: float | None = None) -> Verdict:
         started = time.perf_counter()
         block_at = self.block_at if block_at is None else block_at
         return _verdict(stage, self.score(text), block_at, self.flag_at, started)
-
-    def scan_many(
-        self, texts: list[str], stage: str = "classifier", block_at: float | None = None
-    ) -> list[Verdict]:
-        started = time.perf_counter()
-        block_at = self.block_at if block_at is None else block_at
-        return [_verdict(stage, s, block_at, self.flag_at, started) for s in self.score_many(texts)]
 
 
 class LLMJudge:

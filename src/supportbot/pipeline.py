@@ -114,7 +114,9 @@ def _scan_tool_result(deps: Deps, name: str, result: str) -> tuple[str, Verdict,
     content, findings = scan_untrusted(
         name,
         result,
-        lambda texts: deps.classifier.scan_many(texts, "tool_scan", deps.settings.tool_scan_block),
+        lambda text: _timed(
+            lambda: deps.classifier.scan(text, "tool_scan", deps.settings.tool_scan_block)
+        ),
     )
     if not findings:
         return content, Verdict("tool_scan", Action.ALLOW, "server-generated"), False

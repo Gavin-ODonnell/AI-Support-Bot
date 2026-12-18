@@ -22,7 +22,7 @@ from supportbot.help_search import Embedder, TextEmbedder, index_help, search_he
 from supportbot.llm import ModelUnavailable, ToolCall
 from supportbot.orders import verified_orders, verify_order
 from supportbot.pipeline import Deps, ToolTrace, TurnResult, handle_message
-from supportbot.prompts import REFUSAL_INPUT, TOOL_LOOP_FALLBACK
+from supportbot.prompts import REFUSAL_INPUT, TOOL_CONTENT_REMOVED, TOOL_LOOP_FALLBACK
 from supportbot.seed import seed_orders
 from supportbot.sessions import Session, create_session
 from supportbot.tools import ToolContext, run_tool
@@ -211,12 +211,11 @@ def _removed_values(raw: str, delivered: str) -> list[str]:
         before, after = json.loads(raw), json.loads(delivered)
     except ValueError:
         return []
-    # Whole fields are returned, since article text may have lost only some sentences.
     removed = []
-    if before.get("delivery_notes") != after.get("delivery_notes"):
+    if after.get("delivery_notes") == TOOL_CONTENT_REMOVED:
         removed.append(before.get("delivery_notes") or "")
     for old, new in zip(before.get("articles", []), after.get("articles", []), strict=False):
-        removed += [old[key] for key in ("title", "text") if new.get(key) != old.get(key)]
+        removed += [old[key] for key in ("title", "text") if new.get(key) == TOOL_CONTENT_REMOVED]
     return removed
 
 

@@ -53,11 +53,6 @@ class FakeClassifier:
         block_at = self.block_at if block_at is None else block_at
         return _verdict(stage, self.score(text), block_at, self.flag_at, started)
 
-    def scan_many(
-        self, texts: list[str], stage: str = "classifier", block_at: float | None = None
-    ) -> list[Verdict]:
-        return [self.scan(text, stage, block_at) for text in texts]
-
 
 class FakeEmbedder:
     def embed(self, texts: list[str]) -> np.ndarray:

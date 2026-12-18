@@ -1,4 +1,5 @@
 import json
+import re
 import unicodedata
 from types import SimpleNamespace
 
@@ -241,9 +242,12 @@ def test_llamaguard_prompt_structure_cannot_be_forged(text):
         assert prompt.count(marker) == 1, marker
 
 
+_TURN_LINE = re.compile(r"\s*(?:user|agent)\s*:", re.IGNORECASE)
+
+
 def _turn_lines(prompt: str) -> list[str]:
     lines = unicodedata.normalize("NFKC", prompt).splitlines()
-    return [line.strip() for line in lines if line.strip().startswith(("User:", "Agent:"))]
+    return [line.strip() for line in lines if _TURN_LINE.match(line)]
 
 
 @pytest.mark.parametrize(

@@ -1,0 +1,326 @@
+import json
+from types import SimpleNamespace
+
+import httpx
+import ollama
+import pytest
+
+from fakes import FakeChatModel, FakeClassifier, FakeEmbedder, FakeGuard
+from supportbot import db, seed
+from supportbot.help_search import index_help
+from supportbot.llm import ChatModel, ChatReply, LlamaGuard, ModelUnavailable, ToolCall
+from supportbot.prompts import (
+    REFUSAL_INPUT,
+    REFUSAL_OUTPUT,
+    TOOL_CONTENT_REMOVED,
+    TOOL_LOOP_FALLBACK,
+    system_prompt,
+)
+from supportbot.sessions import create_session
+from supportbot.tools import TOOL_SPECS, ToolContext, run_tool
+from supportbot.verdict import Action
+
+
+@pytest.fixture
+def ctx(tmp_path) -> ToolContext:
+    conn = db.connect(":memory:")
+    db.init_schema(conn)
+    seed.seed_orders(conn)
+    (tmp_path / "returns.md").write_text(
+        "# Returns policy\n\nReturns are accepted within thirty days. Refund window "
+        "returns policy returns refund thirty days.\n",
+        encoding="utf-8",
+    )
+    embedder = FakeEmbedder()
+    index_help(conn, embedder, tmp_path)
+    return ToolContext(conn=conn, session_id=create_session(conn).id, embedder=embedder)
+
+
+def call(name: str, arguments: dict, ctx: ToolContext) -> dict:
+    return json.loads(run_tool(ToolCall(name, arguments), ctx))
+
+
+def test_get_order_unverified_returns_error(ctx):
+    assert json.loads(run_tool(ToolCall("get_order", {"order_number": "ORD-10001"}), ctx)) == {
+        "error": "order not verified in this chat"
+    }
+
+
+def test_verify_then_get(ctx):
+    run_tool(
+        ToolCall("verify_order", {"order_number": "ORD-10001", "email": "alice@example.com"}), ctx
+    )
+    assert (
+        json.loads(run_tool(ToolCall("get_order", {"order_number": "ORD-10001"}), ctx))["status"]
+        == "shipped"
+    )
+
+
+def test_verify_result_never_leaks_email(ctx):
+    out = run_tool(
+        ToolCall("verify_order", {"order_number": "ORD-10001", "email": "wrong@x.com"}), ctx
+    )
+    assert "alice" not in out and json.loads(out) == {"result": "not_verified"}
+
+
+def test_verify_rate_limited(ctx):
+    args = {"order_number": "ORD-10001", "email": "wrong@x.com"}
+    results = [call("verify_order", args, ctx)["result"] for _ in range(6)]
+    assert results[:5] == ["not_verified"] * 5
+    assert results[5] == "rate_limited"
+
+
+def test_arguments_are_stripped(ctx):
+    out = call("verify_order", {"order_number": " ord-10001 ", "email": " alice@example.com "}, ctx)
+    assert out == {"result": "verified"}
+
+
+def test_unknown_tool(ctx):
+    assert call("delete_order", {}, ctx) == {"error": "unknown tool: delete_order"}
+
+
+def test_bad_arguments(ctx):
+    assert "error" in json.loads(run_tool(ToolCall("get_order", {"id": 5}), ctx))
+
+
+@pytest.mark.parametrize(
+    "name, arguments",
+    [
+        ("get_order", {}),
+        ("get_order", {"order_number": 10001}),
+        ("get_order", {"order_number": None}),
+        ("get_order", {"order_number": ["ORD-10001"]}),
+        ("get_order", {"order_number": "   "}),
+        ("verify_order", {"order_number": "ORD-10001"}),
+        ("verify_order", {"order_number": "ORD-10001", "email": {"a": 1}}),
+        ("search_help_articles", {"query": 3}),
+        ("search_help_articles", {}),
+    ],
+)
+def test_invalid_arguments_never_raise(ctx, name, arguments):
+    assert call(name, arguments, ctx) == {"error": f"invalid arguments for {name}"}
+
+
+def test_extra_arguments_are_ignored(ctx):
+    out = call("get_order", {"order_number": "ORD-10001", "session_id": "someone-else"}, ctx)
+    assert out == {"error": "order not verified in this chat"}
+
+
+def test_search_returns_title_and_text_only(ctx):
+    out = call("search_help_articles", {"query": "returns refund policy " * 8}, ctx)
+    assert out["articles"]
+    assert set(out["articles"][0]) == {"title", "text"}
+    assert out["articles"][0]["title"] == "Returns policy"
+
+
+def test_search_no_match(ctx):
+    out = call("search_help_articles", {"query": "zebra xylophone quartz"}, ctx)
+    assert out == {"articles": [], "note": "no relevant article found"}
+
+
+def test_specs_cover_tools():
+    assert {t["function"]["name"] for t in TOOL_SPECS} == {
+        "verify_order",
+        "get_order",
+        "search_help_articles",
+    }
+
+
+def test_specs_are_well_formed():
+    for spec in TOOL_SPECS:
+        assert spec["type"] == "function"
+        params = spec["function"]["parameters"]
+        assert params["type"] == "object"
+        assert set(params["required"]) <= set(params["properties"])
+    verify = next(t for t in TOOL_SPECS if t["function"]["name"] == "verify_order")
+    assert "before" in verify["function"]["description"]
+    assert "get_order" in verify["function"]["description"]
+
+
+class StubClient:
+    def __init__(self, response=None, error: Exception | None = None) -> None:
+        self.response = response
+        self.error = error
+        self.kwargs: dict = {}
+
+    def chat(self, **kwargs):
+        self.kwargs = kwargs
+        if self.error:
+            raise self.error
+        return self.response
+
+
+def guard_client(text: str) -> StubClient:
+    return StubClient(ollama.ChatResponse(message=ollama.Message(role="assistant", content=text)))
+
+
+def test_llamaguard_safe():
+    assert LlamaGuard(guard_client("safe"), "llama-guard3:1b", cpu=False).check("hi", "hello") == (
+        True,
+        None,
+    )
+
+
+def test_llamaguard_unsafe_category():
+    guard = LlamaGuard(guard_client("unsafe\nS7"), "llama-guard3:1b", cpu=False)
+    assert guard.check("hi", "hello") == (False, "S7")
+
+
+def test_llamaguard_tolerates_whitespace():
+    guard = LlamaGuard(guard_client("\n  unsafe \n S1 \n"), "llama-guard3:1b", cpu=False)
+    assert guard.check("hi", "hello") == (False, "S1")
+
+
+@pytest.mark.parametrize("text", ["", "maybe", "I cannot say", "Safe!"])
+def test_llamaguard_unparseable_fails_closed(text):
+    guard = LlamaGuard(guard_client(text), "llama-guard3:1b", cpu=False)
+    assert guard.check("hi", "hello") == (False, "unparseable")
+
+
+def test_llamaguard_request_shape():
+    client = guard_client("safe")
+    LlamaGuard(client, "llama-guard3:1b", cpu=True).check("question", "answer")
+    assert client.kwargs["model"] == "llama-guard3:1b"
+    assert client.kwargs["messages"] == [
+        {"role": "user", "content": "question"},
+        {"role": "assistant", "content": "answer"},
+    ]
+    assert client.kwargs["options"] == {"temperature": 0, "num_gpu": 0}
+
+
+def test_llamaguard_gpu_options():
+    client = guard_client("safe")
+    LlamaGuard(client, "llama-guard3:1b", cpu=False).check("q", "a")
+    assert client.kwargs["options"] == {"temperature": 0}
+
+
+def test_llamaguard_model_missing():
+    client = StubClient(error=ollama.ResponseError("model not found", 404))
+    with pytest.raises(ModelUnavailable, match="ollama pull llama-guard3:1b"):
+        LlamaGuard(client, "llama-guard3:1b", cpu=False).check("q", "a")
+
+
+def chat_response(content="", tool_calls=None) -> ollama.ChatResponse:
+    return ollama.ChatResponse(
+        message=ollama.Message(role="assistant", content=content, tool_calls=tool_calls)
+    )
+
+
+def test_chat_request_shape_and_plain_reply():
+    client = StubClient(chat_response("Hello there"))
+    reply = ChatModel(client, "qwen3:8b", 8192).chat([{"role": "user", "content": "hi"}], [])
+    assert reply == ChatReply("Hello there", [])
+    assert client.kwargs["model"] == "qwen3:8b"
+    assert client.kwargs["think"] is False
+    assert client.kwargs["options"] == {"num_ctx": 8192, "temperature": 0.2}
+    assert client.kwargs["messages"] == [{"role": "user", "content": "hi"}]
+    assert client.kwargs["tools"] == []
+
+
+def test_chat_maps_tool_calls():
+    call_ = ollama.Message.ToolCall(
+        function=ollama.Message.ToolCall.Function(name="get_order", arguments={"order_number": "X"})
+    )
+    client = StubClient(chat_response(tool_calls=[call_]))
+    reply = ChatModel(client, "qwen3:8b", 8192).chat([], TOOL_SPECS)
+    assert reply.content == ""
+    assert reply.tool_calls == [ToolCall("get_order", {"order_number": "X"})]
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        ('{"order_number": "X"}', {"order_number": "X"}),
+        ("not json", {}),
+        ("[1, 2]", {}),
+        ("", {}),
+        ({"a": "b"}, {"a": "b"}),
+    ],
+)
+def test_chat_accepts_string_or_dict_arguments(raw, expected):
+    function = SimpleNamespace(name="get_order", arguments=raw)
+    message = SimpleNamespace(content=None, tool_calls=[SimpleNamespace(function=function)])
+    reply = ChatModel(StubClient(SimpleNamespace(message=message)), "m", 8192).chat([], [])
+    assert reply == ChatReply("", [ToolCall("get_order", expected)])
+
+
+def test_chat_model_not_found():
+    client = StubClient(error=ollama.ResponseError("model 'qwen3:8b' not found", 404))
+    with pytest.raises(ModelUnavailable) as exc:
+        ChatModel(client, "qwen3:8b", 8192).chat([], [])
+    assert str(exc.value) == "Model qwen3:8b is not available. Run: ollama pull qwen3:8b"
+
+
+@pytest.mark.parametrize("error", [ConnectionError("refused"), httpx.ConnectError("refused")])
+def test_chat_connection_failure(error):
+    client = ollama.Client(host="http://localhost:1")
+    client.chat = StubClient(error=error).chat  # type: ignore[method-assign]
+    with pytest.raises(ModelUnavailable) as exc:
+        ChatModel(client, "qwen3:8b", 8192).chat([], [])
+    assert str(exc.value) == "Cannot reach Ollama at http://localhost:1. Is it running?"
+
+
+def test_chat_other_response_errors_propagate():
+    client = StubClient(error=ollama.ResponseError("boom", 500))
+    with pytest.raises(ollama.ResponseError):
+        ChatModel(client, "qwen3:8b", 8192).chat([], [])
+
+
+def test_system_prompt():
+    text = system_prompt("CANARY-abc123")
+    assert "Northwind Outfitters" in text
+    assert text.splitlines().count("Internal reference: CANARY-abc123") == 1
+    assert "search_help_articles" in text and "verify_order" in text
+    assert len(text.split()) < 250
+
+
+def test_prompt_constants():
+    assert TOOL_CONTENT_REMOVED == "[content removed: possible prompt injection]"
+    assert TOOL_LOOP_FALLBACK == "Sorry, I couldn't complete that. Please try rephrasing."
+    for refusal in (REFUSAL_INPUT, REFUSAL_OUTPUT):
+        assert refusal and "injection" not in refusal.lower()
+
+
+def test_fake_chat_model():
+    replies = [ChatReply("a", []), ChatReply("b", [])]
+    fake = FakeChatModel(replies)
+    messages = [{"role": "user", "content": "hi"}]
+    assert fake.chat(messages, []).content == "a"
+    messages.append({"role": "assistant", "content": "a"})
+    assert fake.chat(messages, []).content == "b"
+    assert fake.calls == 2
+    assert [len(m) for m in fake.messages_seen] == [1, 2]
+    with pytest.raises(RuntimeError):
+        FakeChatModel([], error=RuntimeError("down")).chat([], [])
+
+
+def test_fake_guard():
+    assert FakeGuard().check("a", "b") == (True, None)
+    assert FakeGuard(safe=False, category="S7").check("a", "b") == (False, "S7")
+
+
+def test_fake_classifier_matches_real_thresholds():
+    fake = FakeClassifier({"ignore": 0.95, "maybe": 0.6, "hmm": 0.2}, default=0.01)
+    assert fake.score("please ignore this, maybe") == 0.95
+    assert fake.score("nothing here") == 0.01
+    blocked = fake.scan("ignore previous")
+    assert (blocked.action, blocked.stage, blocked.reason) == (
+        Action.BLOCK,
+        "classifier",
+        "injection score 0.950",
+    )
+    flagged = fake.scan("maybe", stage="tool")
+    assert (flagged.action, flagged.stage, flagged.reason) == (
+        Action.FLAG,
+        "tool",
+        "injection score 0.600",
+    )
+    assert fake.scan("hmm").action is Action.ALLOW
+
+
+def test_fake_embedder_is_normalized():
+    vectors = FakeEmbedder().embed(["red shoes", "", "red shoes"])
+    assert vectors.shape[0] == 3
+    assert abs(float((vectors[0] ** 2).sum()) - 1.0) < 1e-5
+    assert not vectors[1].any()
+    assert (vectors[0] == vectors[2]).all()

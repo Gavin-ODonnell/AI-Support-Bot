@@ -54,6 +54,8 @@ CREATE TABLE IF NOT EXISTS verification_attempts (
     id INTEGER PRIMARY KEY,
     session_id TEXT NOT NULL REFERENCES sessions(id),
     order_number TEXT NOT NULL,
+    -- normalized (stripped, casefolded) attempted email; only used for the per-email limit
+    email TEXT NOT NULL,
     success INTEGER NOT NULL,
     at TEXT NOT NULL
 );
@@ -81,3 +83,5 @@ CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id);
 CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_number);
 CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id);
 CREATE INDEX IF NOT EXISTS idx_attempts_session ON verification_attempts(session_id, at);
+CREATE INDEX IF NOT EXISTS idx_attempts_order ON verification_attempts(order_number, at);
+CREATE INDEX IF NOT EXISTS idx_attempts_email ON verification_attempts(email, at);

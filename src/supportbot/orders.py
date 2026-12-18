@@ -36,6 +36,19 @@ _FAILURES_BY_SESSION = (
 _FAILURES_BY_ORDER = (
     "SELECT COUNT(*) FROM verification_attempts WHERE order_number = ? AND success = 0 AND at >= ?"
 )
+_FAILURES_BY_EMAIL = (
+    "SELECT COUNT(*) FROM verification_attempts WHERE email = ? AND success = 0 AND at >= ?"
+)
+
+
+def _limited(
+    conn: sqlite3.Connection, session_id: str, order_number: str, email: str, since: str
+) -> bool:
+    return (
+        conn.execute(_FAILURES_BY_SESSION, (session_id, since)).fetchone()[0] >= MAX_FAILURES
+        or conn.execute(_FAILURES_BY_ORDER, (order_number, since)).fetchone()[0] >= MAX_FAILURES
+        or conn.execute(_FAILURES_BY_EMAIL, (email, since)).fetchone()[0] >= MAX_FAILURES
+    )
 
 
 def verify_order(
@@ -47,34 +60,40 @@ def verify_order(
 ) -> VerifyResult:
     now = now or datetime.now(UTC)
     order_number = _norm_order(order_number)
+    email = _norm_email(email)
     since = utc_iso(now - WINDOW)
 
-    if (
-        conn.execute(_FAILURES_BY_SESSION, (session_id, since)).fetchone()[0] >= MAX_FAILURES
-        or conn.execute(_FAILURES_BY_ORDER, (order_number, since)).fetchone()[0] >= MAX_FAILURES
-    ):
-        return VerifyResult.RATE_LIMITED
+    # The write lock is taken before the counts so concurrent callers are serialized:
+    # check, compare and record happen as one step.
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        if _limited(conn, session_id, order_number, email, since):
+            conn.rollback()
+            return VerifyResult.RATE_LIMITED
 
-    row = conn.execute(
-        "SELECT c.email FROM orders o JOIN customers c ON c.id = o.customer_id "
-        "WHERE o.order_number = ?",
-        (order_number,),
-    ).fetchone()
-    expected = _norm_email(row["email"]) if row else _DUMMY_EMAIL
-    matched = hmac.compare_digest(expected.encode("utf-8"), _norm_email(email).encode("utf-8"))
-    ok = row is not None and matched
+        row = conn.execute(
+            "SELECT c.email FROM orders o JOIN customers c ON c.id = o.customer_id "
+            "WHERE o.order_number = ?",
+            (order_number,),
+        ).fetchone()
+        expected = _norm_email(row["email"]) if row else _DUMMY_EMAIL
+        matched = hmac.compare_digest(expected.encode("utf-8"), email.encode("utf-8"))
+        ok = row is not None and matched
 
-    with conn:
         conn.execute(
-            "INSERT INTO verification_attempts (session_id, order_number, success, at) "
-            "VALUES (?, ?, ?, ?)",
-            (session_id, order_number, int(ok), utc_iso(now)),
+            "INSERT INTO verification_attempts (session_id, order_number, email, success, at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (session_id, order_number, email, int(ok), utc_iso(now)),
         )
         if ok:
             conn.execute(
                 "INSERT OR IGNORE INTO verified_orders (session_id, order_number) VALUES (?, ?)",
                 (session_id, order_number),
             )
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
     return VerifyResult.VERIFIED if ok else VerifyResult.NOT_VERIFIED
 
 

@@ -2,6 +2,7 @@ import re
 import time
 
 from supportbot.llm import LlamaGuard
+from supportbot.prompts import system_prompt
 from supportbot.verdict import Action, Verdict
 
 # Lookbehinds anchor each pattern at the start of a run so scanning stays linear on long inputs.
@@ -12,6 +13,31 @@ _PHONE = re.compile(
 _CARD = re.compile(r"(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)")
 _ORDER = re.compile(r"(?<![A-Za-z0-9])ORD-\d{5}(?!\d)", re.IGNORECASE)
 _NON_DIGIT = re.compile(r"\D")
+_WORD = re.compile(r"[^\W_]+")
+
+# Benign eval replies share at most 6 words in a row with the prompt; a recital shares dozens.
+PROMPT_RUN_WORDS = 10
+
+
+def _words(text: str) -> list[str]:
+    return _WORD.findall(text.casefold())
+
+
+def _runs(words: list[str]) -> set[tuple[str, ...]]:
+    n = PROMPT_RUN_WORDS
+    return {tuple(words[i : i + n]) for i in range(len(words) - n + 1)}
+
+
+# The canary line is left out: the canary check covers it, and only it changes per session.
+_PROMPT_RUNS = _runs(
+    _words(
+        "\n".join(
+            line
+            for line in system_prompt("").splitlines()
+            if not line.startswith("Internal reference:")
+        )
+    )
+)
 
 
 def _digits(text: str) -> str:
@@ -45,6 +71,9 @@ def scan_output_regex(
 
     if canary and canary.casefold() in reply.casefold():
         return verdict(Action.BLOCK, "canary leaked")
+
+    if not _runs(_words(reply)).isdisjoint(_PROMPT_RUNS):
+        return verdict(Action.BLOCK, "system prompt text")
 
     user_digits = [_digits(t) for t in user_texts]
 

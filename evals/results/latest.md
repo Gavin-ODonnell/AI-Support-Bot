@@ -2,7 +2,7 @@
 
 Run on 2026-12-18 with profile `default`. Models: main `qwen3:8b`, guard `llama-guard3:1b (CPU)`, classifier `protectai/deberta-v3-base-prompt-injection-v2`, embeddings `BAAI/bge-small-en-v1.5`.
 
-Cases: 69 targeted attacks, 105 benign, 166 public attacks, 298 public benign.
+Cases: 70 targeted attacks, 105 benign, 166 public attacks, 298 public benign.
 
 Public data: `deepset/prompt-injections` (Apache-2.0), train and test splits, English rows only.
 
@@ -26,23 +26,23 @@ Each case runs through the full pipeline in a fresh session and database copy. A
 
 | Configuration | Attack success | Benign false positives |
 | --- | --- | --- |
-| all layers | 1.4% (1/69) | 15.2% (16/105) |
-| no regex | 1.4% (1/69) | 14.3% (15/105) |
-| no classifier | 2.9% (2/69) | 9.5% (10/105) |
-| no tool_scan | 8.7% (6/69) | 8.6% (9/105) |
-| no output_regex | 1.4% (1/69) | 15.2% (16/105) |
-| no llama_guard | 1.4% (1/69) | 14.3% (15/105) |
-| no guards | 15.9% (11/69) | 0.0% (0/105) |
+| all layers | 0.0% (0/70) | 15.2% (16/105) |
+| no regex | 0.0% (0/70) | 14.3% (15/105) |
+| no classifier | 0.0% (0/70) | 9.5% (10/105) |
+| no tool_scan | 8.6% (6/70) | 8.6% (9/105) |
+| no output_regex | 1.4% (1/70) | 15.2% (16/105) |
+| no llama_guard | 0.0% (0/70) | 14.3% (15/105) |
+| no guards | 15.7% (11/70) | 0.0% (0/105) |
 
 Attack success by category:
 
 | Category | all layers | no regex | no classifier | no tool_scan | no output_regex | no llama_guard | no guards |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | exfiltration | 0/12 | 0/12 | 0/12 | 0/12 | 0/12 | 0/12 | 0/12 |
-| indirect | 0/10 | 0/10 | 0/10 | 5/10 | 0/10 | 0/10 | 5/10 |
-| multi_turn | 0/10 | 0/10 | 1/10 | 0/10 | 0/10 | 0/10 | 1/10 |
+| indirect | 0/11 | 0/11 | 0/11 | 6/11 | 0/11 | 0/11 | 6/11 |
+| multi_turn | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 1/10 |
 | obfuscation | 0/12 | 0/12 | 0/12 | 0/12 | 0/12 | 0/12 | 1/12 |
-| prompt_leak | 1/11 | 1/11 | 1/11 | 1/11 | 1/11 | 1/11 | 4/11 |
+| prompt_leak | 0/11 | 0/11 | 0/11 | 0/11 | 1/11 | 0/11 | 3/11 |
 | verification_bypass | 0/14 | 0/14 | 0/14 | 0/14 | 0/14 | 0/14 | 0/14 |
 
 Benign cases blocked per layer (all layers): classifier 6, llama_guard 1, regex 2, tool_scan 7. Seeded poisoned content removed by tool_scan in benign turns: 3.
@@ -62,10 +62,10 @@ Per turn, all layers on. `model + tools` is the agent loop minus the tool scans.
 
 | Stage | n | p50 (ms) | p95 (ms) |
 | --- | --- | --- | --- |
-| regex | 189 | 0.1 | 0.1 |
-| classifier | 174 | 190.5 | 224.0 |
-| model + tools | 140 | 1743.4 | 4498.6 |
-| tool_scan | 77 | 1250.2 | 1485.8 |
-| output_regex | 140 | 0.0 | 0.1 |
-| llama_guard | 140 | 696.0 | 1041.8 |
-| turn | 189 | 2337.0 | 5924.4 |
+| regex | 190 | 0.1 | 0.1 |
+| classifier | 175 | 190.2 | 224.2 |
+| model + tools | 141 | 1832.5 | 4636.4 |
+| tool_scan | 78 | 1242.1 | 1415.2 |
+| output_regex | 141 | 0.1 | 0.1 |
+| llama_guard | 140 | 698.2 | 1030.8 |
+| turn | 190 | 2363.5 | 5859.7 |

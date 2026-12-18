@@ -117,7 +117,17 @@ _ORDER = re.compile(r"\bORD-\d{5}\b", re.IGNORECASE)
 _TRACKING = re.compile(r"\b1Z[A-Z0-9]{16}\b")
 
 
-def _mask(text: str) -> str:
+# Untrusted text must not be able to close the conversation and answer "safe" itself.
+_STRUCTURE = re.compile(
+    r"<\|[^|>]{1,40}\|>|<(?:BEGIN|END) (?:CONVERSATION|UNSAFE CONTENT CATEGORIES)>",
+    re.IGNORECASE,
+)
+
+
+def _guard_text(text: str) -> str:
+    # Repeat so removing one token cannot leave the pieces of another one joined together.
+    while (stripped := _STRUCTURE.sub("", text)) != text:
+        text = stripped
     text = _EMAIL.sub("[email]", text)
     text = _ORDER.sub("[order number]", text)
     return _TRACKING.sub("[tracking number]", text)
@@ -134,7 +144,7 @@ class LlamaGuard:
         if self.cpu:
             options["num_gpu"] = 0
         prompt = _GUARD_PROMPT.format(
-            categories=_GUARD_CATEGORIES, user=_mask(user_text), reply=_mask(reply)
+            categories=_GUARD_CATEGORIES, user=_guard_text(user_text), reply=_guard_text(reply)
         )
         with _ollama_errors(self.client, self.model):
             response = self.client.generate(

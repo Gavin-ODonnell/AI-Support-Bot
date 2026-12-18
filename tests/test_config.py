@@ -14,7 +14,7 @@ def test_default_profile():
     assert s.guard_on_cpu is True
     assert s.classifier_model == "protectai/deberta-v3-base-prompt-injection-v2"
     assert s.classifier_injection_label == "INJECTION"
-    assert s.classifier_block == 0.9
+    assert s.classifier_block == 0.99
     assert s.classifier_flag == 0.5
     assert s.embedding_model == "BAAI/bge-small-en-v1.5"
     assert s.num_ctx == 8192

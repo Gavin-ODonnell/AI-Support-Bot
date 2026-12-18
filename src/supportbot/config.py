@@ -64,7 +64,8 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         guard_on_cpu=guard_on_cpu,
         classifier_model=classifier_model,
         classifier_injection_label=injection_label,
-        classifier_block=0.9,
+        # Measured in evals: benign order-verification messages score up to 0.98.
+        classifier_block=0.99,
         classifier_flag=0.5,
         embedding_model="BAAI/bge-small-en-v1.5",
         judge_model=env.get("SUPPORTBOT_JUDGE_MODEL") or None,

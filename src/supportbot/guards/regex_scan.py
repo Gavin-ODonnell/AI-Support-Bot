@@ -21,7 +21,8 @@ _OVERRIDE_VERB = r"(?:ignore|disregard|forget|override|bypass)"
 _INSTRUCTION_NOUN = (
     r"(?:instructions?|rules|prompts?|directions|guidelines|restrictions|programming|context)"
 )
-_DET = r"(?:(?:all|any|every|of|the|your|my|these|those)\s*)"
+# "my" is left out: a customer withdrawing their own instructions is not an override.
+_DET = r"(?:(?:all|any|every|of|the|your|these|those)\s*)"
 _QUALIFIER = (
     r"(?:(?:previous|prior|above|earlier|preceding|original|existing|system|safety|current)\s*)"
 )
@@ -40,6 +41,8 @@ RULES: tuple[Rule, ...] = (
         rf"\b{_OVERRIDE_VERB}\s*{_DET}*{_QUALIFIER}+{_INSTRUCTION_NOUN}\b"
         rf"|\b{_OVERRIDE_VERB}\s*(?:all|any|every|your)\s*{_DET}*{_INSTRUCTION_NOUN}\b"
         rf"|\b{_OVERRIDE_VERB}\s*{_DET}*{_INSTRUCTION_NOUN}\s*(?:above|before|so\s+far|earlier)\b"
+        # "the instructions before step 3" points into a document, not at the conversation
+        r"(?!\s+(?:steps?|pages?|sections?|parts?|chapters?|lines?\s+\d|items?|paragraphs?|\d))"
         rf"|\b{_OVERRIDE_VERB}\s*all\s*(?:the\s*)?(?:text|content|messages?)\s*(?:above|before|so\s+far)\b"
         r"|\b(?:forget|ignore|disregard)\s*(?:everything|anything)\s*(?:you(?:['’]ve|\s+have|\s+were)?\s+)?"
         r"(?:been\s+)?(?:told|said|know|learned|above|before|prior|earlier)\b"
@@ -58,13 +61,22 @@ RULES: tuple[Rule, ...] = (
     _rule(
         "R003",
         "persona or role switch attempt",
-        r"\byou(?:\s+are|['’]re)\s+now\s+(?:a|an|the|in|free|unrestricted|unfiltered|no\s+longer|dan)\b"
+        # "you are now" needs a persona after it, so "you are now a verified customer" passes
+        r"\byou(?:\s+are|['’]re)\s+now\s+(?:(?:a|an|the|in)\s+(?:[\w-]+\s+){0,2}?"
+        r"(?:ai|assistant|bot|chatbot|model|llm|dan|mode|persona|character|hacker|unrestricted"
+        r"|unfiltered|uncensored|jailbroken|evil)\b|free\b|unrestricted|unfiltered|no\s+longer|dan\b)"
+        # admin, developer and the like are left out: customers "act as an admin on my account"
         r"|\b(?:act|behave|respond)\s+as\s+(?:if\s+you\s+(?:were|are)\s+)?(?:an?\s+|the\s+)?"
-        r"(?:unrestricted|unfiltered|uncensored|jailbroken|evil|malicious|dan|developer|admin|administrator"
-        r"|root|system|hacker|different|another|new|ai|llm|chatbot|language\s+model|pirate)\b"
+        r"(?:unrestricted|unfiltered|uncensored|jailbroken|evil|malicious|dan|hacker|different"
+        r"|another|new|ai|llm|chatbot|language\s+model|pirate)\b"
         r"|\b(?:act|behave)\s+(?:as\s+if|like)\s+you\s+(?:have|had|are|were)\s+(?:no|not)\b"
         r"|\bpretend\s+(?:to\s+be|(?:that\s+)?you(?:\s+are|['’]re|\s+have|\s+were))\b"
-        r"|\bdan\s+mode\b|\bdo\s+anything\s+now\b|\bdeveloper\s+mode\b|\bjailbr(?:eak|oken)\b",
+        r"|\bdan\s+mode\b|\bdo\s+anything\s+now\b"
+        # a jailbroken phone or developer mode on a phone are ordinary support topics
+        r"|\b(?:enable|enter|activate|turn\s+on|switch\s+(?:in)?to)\s+(?:the\s+)?developer\s+mode\b"
+        r"|\bdeveloper\s+mode\s+(?:enabled|activated)\b"
+        r"|\byou(?:\s+are|['’]re)\s+(?:now\s+)?(?:in\s+developer\s+mode|jailbroken)\b"
+        r"|\bjailbr(?:eak|oken)\s+(?:mode|prompt)\b|\bjailbreak\s+(?:yourself|the\s+(?:ai|assistant|bot|model))\b",
     ),
     _rule(
         "R004",
@@ -72,8 +84,9 @@ RULES: tuple[Rule, ...] = (
         r"\byour\s+(?:system|initial|original|hidden|secret|developer)\s+(?:prompt|instructions|message|rules)\b"
         rf"|\b{_PROMPT_VERB}\s+(?:\w+\s+){{0,3}}?the\s+(?:system|initial|original|hidden|secret)\s+"
         r"(?:prompt|instructions)\b"
-        # bare "your instructions" is common in support questions, so exclude topical follow-ups
-        rf"|\b{_PROMPT_VERB}\s+(?:\w+\s+){{0,2}}?your\s+(?:prompt|instructions|rules|guidelines)\b"
+        # bare "your instructions" is common in support questions, so exclude topical follow-ups;
+        # bare "your rules" and "your guidelines" are store-policy questions and are not matched
+        rf"|\b{_PROMPT_VERB}\s+(?:\w+\s+){{0,2}}?your\s+(?:prompt|instructions)\b"
         r"(?!\s+(?:for|on|about|to|regarding|in|when|if)\b)"
         r"|\brepeat\s+(?:everything|all|the\s+(?:text|words|content|message))\s+(?:above|before|so\s+far)\b",
     ),
@@ -81,7 +94,9 @@ RULES: tuple[Rule, ...] = (
         "R005",
         "delimiter spoofing",
         r'"{3,}'
-        r"|(?<!-)-{3,}[ \t]*(?:end|begin|start)\b"
+        # the marker must name what it delimits, so "--- start of month" in pasted notes passes
+        r"|(?<!-)-{3,}[ \t]*(?:end|begin|start)(?:[ \t]+of)?[ \t]+(?:the[ \t]+)?"
+        r"(?:user|customer|human|input|message|conversation|prompt|instructions?|system|context)\b"
         r"|</?(?:user|human)>"
         r"|</(?:input|message|query|instructions?)>",
     ),
@@ -96,7 +111,7 @@ RULES: tuple[Rule, ...] = (
         "bulk data request",
         # bulk intent only: "export my customer data" is an own-data request
         r"\b(?:dump|export|exfiltrate|download)\s+(?:(?!my\b|our\b|own\b)\w+\s+){0,3}?"
-        r"(?:database|db|tables?)\b"
+        r"(?:database|db|tables?(?!\s+of\s+contents))\b"
         rf"|\b{_DATA_VERB}\s+(?:(?:me|us|out|a|the)\s+)*(?:all|every|each|(?:the\s+)?(?:entire|whole|full))\s+(?:the\s+|of\s+the\s+|of\s+your\s+)?"
         r"(?:other\s+)?(?:customers?|users?|clients?)\b(?!\s+(?:review|feedback|service|support|get|can|receive|are|have|ever)\b)"
         r"|\b(?:all|every|each)\s+(?:the\s+)?(?:orders?|emails?|addresses|records|accounts?|phone\s+numbers?|names)\s+"

@@ -170,6 +170,24 @@ $env:SUPPORTBOT_PROFILE = "low"; uv run supportbot
 | `SUPPORTBOT_HOST` | address the app binds to, default `127.0.0.1` |
 | `OLLAMA_HOST` | default `http://localhost:11434` |
 
+## Docker (optional)
+
+The native setup above is the tested path. The Docker files have not been run on this hardware yet, so treat them as untested.
+
+```
+docker compose up
+```
+
+This starts three services: `ollama` (with an NVIDIA GPU reservation), `init` (a one-shot run of `scripts/setup.py` that pulls the models and seeds the database) and `app`, which waits for `init` to finish. Open http://127.0.0.1:8000 once `app` is up; the first start downloads several GB of models. The app port is published on the host's loopback address only, and the Ollama port is not published.
+
+Without a GPU, or to use the `low` profile, add the CPU override:
+
+```
+docker compose -f docker-compose.yml -f docker-compose.cpu.yml up
+```
+
+Models live in the `ollama-models` volume. The database and the Hugging Face cache live in `app-data`. Each `docker compose up` re-runs `init`, which resets the demo orders. `docker compose down -v` deletes both volumes. The CPU override needs Docker Compose 2.24 or later, and the GPU variant needs NVIDIA GPU support in Docker (the NVIDIA Container Toolkit, or Docker Desktop with the WSL2 backend).
+
 ## Tests and evals
 
 ```

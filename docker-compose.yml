@@ -1,0 +1,54 @@
+x-supportbot-env: &supportbot-env
+  OLLAMA_HOST: http://ollama:11434
+  SUPPORTBOT_DB: /data/supportbot.db
+  SUPPORTBOT_HOST: 0.0.0.0
+  HF_HOME: /data/hf
+
+services:
+  ollama:
+    image: ollama/ollama
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  init:
+    build: .
+    image: supportbot
+    command: ["python", "scripts/setup.py"]
+    environment: *supportbot-env
+    volumes:
+      - app-data:/data
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build: .
+    image: supportbot
+    environment: *supportbot-env
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - app-data:/data
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  ollama-models:
+  app-data:

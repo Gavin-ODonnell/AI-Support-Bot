@@ -1,0 +1,11 @@
+services:
+  ollama:
+    deploy: !reset null
+
+  init:
+    environment:
+      SUPPORTBOT_PROFILE: low
+
+  app:
+    environment:
+      SUPPORTBOT_PROFILE: low

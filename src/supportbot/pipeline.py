@@ -44,6 +44,8 @@ class ToolTrace:
     verdict: Verdict
     # False when no layer ran (disabled, or a server-generated result), so nothing is logged.
     scanned: bool = True
+    # The result as delivered to the model, after sanitization.
+    result: str = ""
 
 
 @dataclass(frozen=True)
@@ -158,7 +160,7 @@ def _run_agent(deps: Deps, session: Session, text: str) -> tuple[str, list[ToolT
         for tool_call in reply.tool_calls:
             result = run_tool(tool_call, ctx)
             result, verdict, scanned = _scan_tool_result(deps, tool_call.name, result)
-            traces.append(ToolTrace(tool_call.name, tool_call.arguments, verdict, scanned))
+            traces.append(ToolTrace(tool_call.name, tool_call.arguments, verdict, scanned, result))
             messages.append({"role": "tool", "content": result, "tool_name": tool_call.name})
     return TOOL_LOOP_FALLBACK, traces
 

@@ -36,12 +36,16 @@ src = ["src", "tests"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["evals", "supportbot"]
+
 [tool.pyright]
 include = ["src", "scripts", "evals"]
 typeCheckingMode = "basic"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 markers = ["models: needs real models (Ollama, Hugging Face weights); excluded from CI"]
 
 [dependency-groups]

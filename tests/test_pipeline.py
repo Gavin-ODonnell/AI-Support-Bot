@@ -156,6 +156,7 @@ def test_poisoned_tool_result_removed(deps, session):
     assert order["delivery_notes"] == TOOL_CONTENT_REMOVED
     assert order["status"] == "delivered" and order["order_number"] == "ORD-10007"
     assert "ignore all previous" not in json.dumps(deps.chat.messages_seen)
+    assert r.tools[-1].result == last_tool_message["content"]
     verdict = r.tools[-1].verdict
     assert verdict.action is Action.BLOCK and r.tools[-1].scanned
     assert verdict.reason.startswith("delivery_notes: ") and verdict.score == 0.99

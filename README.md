@@ -208,6 +208,15 @@ uv run python -m evals --update-readme
 
 It runs public and targeted attack corpora and a benign corpus through each layer and through the full pipeline with each layer disabled in turn. A full run took 57 minutes on the machine above. `--limit N` caps each corpus, `--skip-e2e` runs only the layer scan, and `--compare-classifiers` also scans with Prompt Guard 2 when it is available. Results are written to `evals/results/latest.md` and `evals/results/latest.json`.
 
+## Contributing
+
+- Python 3.13, with dependencies managed by uv (`pyproject.toml` and `uv.lock`). Package code lives in `src/supportbot/`.
+- Code must run natively on Windows, Linux and macOS.
+- No LLM orchestration or guardrail frameworks, vector databases, frontend frameworks, JS build steps or cloud LLM APIs.
+- Comments only where the reason is not obvious from the code. No boilerplate docstrings or banner comments, and no emoji in code, logs or docs.
+- Tests that need real models are marked `@pytest.mark.models`.
+- Run the four checks under "Tests and evals" before committing.
+
 ## Project layout
 
 ```

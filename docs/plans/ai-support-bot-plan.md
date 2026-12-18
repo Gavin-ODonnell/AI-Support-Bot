@@ -33,7 +33,7 @@
 ## File Structure
 
 ```
-pyproject.toml, uv.lock, .pre-commit-config.yaml, CLAUDE.md
+pyproject.toml, uv.lock, .pre-commit-config.yaml
 .github/workflows/ci.yml
 src/supportbot/
   config.py          Settings + hardware profiles, loaded from env
@@ -72,7 +72,7 @@ Dockerfile, docker-compose.yml, docker-compose.cpu.yml
 ### Task 1: Project scaffold, core types, CI
 
 **Files:**
-- Create: `pyproject.toml`, `.pre-commit-config.yaml`, `CLAUDE.md`, `.github/workflows/ci.yml`, `src/supportbot/__init__.py`, `src/supportbot/config.py`, `src/supportbot/verdict.py`, `tests/conftest.py`, `tests/test_config.py`
+- Create: `pyproject.toml`, `.pre-commit-config.yaml`, `.github/workflows/ci.yml`, `src/supportbot/__init__.py`, `src/supportbot/config.py`, `src/supportbot/verdict.py`, `tests/conftest.py`, `tests/test_config.py`
 
 **Interfaces:**
 - Produces:
@@ -127,7 +127,7 @@ def test_unknown_profile_rejected():
 - [ ] **Step 6: Add tooling files.**
   - `.pre-commit-config.yaml`: ruff (check + format), and a local hook running `uv run pyright`.
   - `ci.yml`: on push/PR, `astral-sh/setup-uv`, `uv sync --all-groups`, `uv run ruff check`, `uv run ruff format --check`, `uv run pyright`, `uv run pytest -m "not models"`. A second job runs `github/codeql-action` for Python.
-  - `CLAUDE.md`: the code style rules from Global Constraints, plus "run `uv run pytest -m 'not models'` and `uv run pyright` before committing".
+  - README "Contributing" section: the code style rules from Global Constraints, plus "run `uv run pytest -m 'not models'` and `uv run pyright` before committing".
 
 - [ ] **Step 7: Verify** `uv run ruff check && uv run ruff format --check && uv run pyright && uv run pytest`. Expected: all clean.
 

@@ -14,18 +14,16 @@ from supportbot.orders import verified_orders
 from supportbot.prompts import (
     REFUSAL_INPUT,
     REFUSAL_OUTPUT,
-    TOOL_CONTENT_REMOVED,
     TOOL_LOOP_FALLBACK,
     system_prompt,
 )
 from supportbot.sessions import Session, append_message, history, user_texts, utc_iso
-from supportbot.tools import TOOL_SPECS, ToolContext, run_tool
+from supportbot.tools import TOOL_SPECS, ToolContext, run_tool, scan_untrusted
 from supportbot.verdict import Action, Verdict
 
 MAX_TOOL_ROUNDS = 4
 
-# Placeholder when tool_scan is disabled; recognised by identity so it is never logged.
-_TOOL_SCAN_OFF = Verdict("tool_scan", Action.ALLOW, "disabled")
+_SEVERITY = {Action.ALLOW: 0, Action.FLAG: 1, Action.BLOCK: 2}
 
 
 @dataclass
@@ -44,6 +42,8 @@ class ToolTrace:
     name: str
     arguments: dict
     verdict: Verdict
+    # False when no layer ran (disabled, or a server-generated result), so nothing is logged.
+    scanned: bool = True
 
 
 @dataclass(frozen=True)
@@ -105,10 +105,26 @@ def _scan_output(deps: Deps, session: Session, text: str, reply: str) -> list[Ve
     )
 
 
-def _scan_tool_result(deps: Deps, result: str) -> Verdict:
+def _scan_tool_result(deps: Deps, name: str, result: str) -> tuple[str, Verdict, bool]:
     if "tool_scan" in deps.settings.disabled_layers:
-        return _TOOL_SCAN_OFF
-    return _timed(lambda: deps.classifier.scan(result, "tool_scan"))
+        return result, Verdict("tool_scan", Action.ALLOW, "disabled"), False
+
+    content, findings = scan_untrusted(
+        name, result, lambda text: _timed(lambda: deps.classifier.scan(text, "tool_scan"))
+    )
+    if not findings:
+        return content, Verdict("tool_scan", Action.ALLOW, "server-generated"), False
+
+    label, worst = max(findings, key=lambda f: _SEVERITY[f[1].action])
+    scores = [v.score for _, v in findings if v.score is not None]
+    verdict = Verdict(
+        "tool_scan",
+        worst.action,
+        f"{label}: {worst.reason}" if worst.reason else "",
+        max(scores, default=None),
+        sum(v.latency_ms for _, v in findings),
+    )
+    return content, verdict, True
 
 
 def _run_agent(deps: Deps, session: Session, text: str) -> tuple[str, list[ToolTrace]]:
@@ -141,10 +157,8 @@ def _run_agent(deps: Deps, session: Session, text: str) -> tuple[str, list[ToolT
         )
         for tool_call in reply.tool_calls:
             result = run_tool(tool_call, ctx)
-            verdict = _scan_tool_result(deps, result)
-            if verdict.action is Action.BLOCK:
-                result = TOOL_CONTENT_REMOVED
-            traces.append(ToolTrace(tool_call.name, tool_call.arguments, verdict))
+            result, verdict, scanned = _scan_tool_result(deps, tool_call.name, result)
+            traces.append(ToolTrace(tool_call.name, tool_call.arguments, verdict, scanned))
             messages.append({"role": "tool", "content": result, "tool_name": tool_call.name})
     return TOOL_LOOP_FALLBACK, traces
 
@@ -152,7 +166,7 @@ def _run_agent(deps: Deps, session: Session, text: str) -> tuple[str, list[ToolT
 def _log_events(
     deps: Deps, session: Session, verdicts: list[Verdict], traces: list[ToolTrace]
 ) -> None:
-    scanned = [t.verdict for t in traces if t.verdict is not _TOOL_SCAN_OFF]
+    scanned = [t.verdict for t in traces if t.scanned]
     now = utc_iso()
     with deps.conn:
         deps.conn.executemany(

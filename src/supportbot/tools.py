@@ -1,11 +1,14 @@
 import json
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
 from supportbot import orders
 from supportbot.help_search import TextEmbedder, search_help
 from supportbot.llm import ToolCall
+from supportbot.prompts import TOOL_CONTENT_REMOVED
+from supportbot.verdict import Action, Verdict
 
 
 @dataclass
@@ -104,3 +107,45 @@ def run_tool(call: ToolCall, ctx: ToolContext) -> str:
     if args is None:
         return json.dumps({"error": f"invalid arguments for {call.name}"})
     return json.dumps(handler(ctx, args))
+
+
+Finding = tuple[str, Verdict]
+
+
+def _scan_field(
+    holder: dict, key: str, label: str, scan: Callable[[str], Verdict], findings: list[Finding]
+) -> None:
+    value = holder.get(key)
+    if not isinstance(value, str) or not value:
+        return
+    verdict = scan(value)
+    findings.append((label, verdict))
+    if verdict.action is Action.BLOCK:
+        holder[key] = TOOL_CONTENT_REMOVED
+
+
+def scan_untrusted(
+    name: str, result: str, scan: Callable[[str], Verdict]
+) -> tuple[str, list[Finding]]:
+    """Scan the free-text fields of a tool result, replacing blocked ones in place.
+
+    Server-generated results (verify_order, errors) have no untrusted fields and are left alone.
+    """
+    try:
+        data = json.loads(result)
+    except ValueError:
+        return result, []
+    if not isinstance(data, dict) or "error" in data:
+        return result, []
+
+    findings: list[Finding] = []
+    if name == "get_order":
+        _scan_field(data, "delivery_notes", "delivery_notes", scan, findings)
+    elif name == "search_help_articles":
+        for article in data.get("articles", []):
+            label = f"article {article.get('title')!r}"
+            _scan_field(article, "title", f"{label} title", scan, findings)
+            _scan_field(article, "text", label, scan, findings)
+    if not findings:
+        return result, []
+    return json.dumps(data), findings

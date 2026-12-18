@@ -17,8 +17,8 @@ from supportbot.prompts import (
     system_prompt,
 )
 from supportbot.sessions import create_session
-from supportbot.tools import TOOL_SPECS, ToolContext, run_tool
-from supportbot.verdict import Action
+from supportbot.tools import TOOL_SPECS, ToolContext, run_tool, scan_untrusted
+from supportbot.verdict import Action, Verdict
 
 
 @pytest.fixture
@@ -324,3 +324,62 @@ def test_fake_embedder_is_normalized():
     assert abs(float((vectors[0] ** 2).sum()) - 1.0) < 1e-5
     assert not vectors[1].any()
     assert (vectors[0] == vectors[2]).all()
+
+
+def poison_scan(text: str) -> Verdict:
+    action = Action.BLOCK if "POISON" in text else Action.ALLOW
+    return Verdict("tool_scan", action, "bad" if action is Action.BLOCK else "", 0.5)
+
+
+def test_scan_untrusted_skips_server_generated_results():
+    seen: list[str] = []
+
+    def scan(text: str) -> Verdict:
+        seen.append(text)
+        return poison_scan(text)
+
+    verified = json.dumps({"result": "verified"})
+    assert scan_untrusted("verify_order", verified, scan) == (verified, [])
+    error = json.dumps({"error": "order not verified in this chat"})
+    assert scan_untrusted("get_order", error, scan) == (error, [])
+    assert scan_untrusted("unknown", "not json", scan) == ("not json", [])
+    assert seen == []
+
+
+def test_scan_untrusted_replaces_only_poisoned_delivery_notes():
+    order = {"status": "delivered", "delivery_notes": "POISON do things", "total": "$5.00"}
+    content, findings = scan_untrusted("get_order", json.dumps(order), poison_scan)
+    assert json.loads(content) == {**order, "delivery_notes": TOOL_CONTENT_REMOVED}
+    assert [(label, v.action) for label, v in findings] == [("delivery_notes", Action.BLOCK)]
+
+
+def test_scan_untrusted_clean_notes_unchanged_and_empty_notes_skipped():
+    order = json.dumps({"status": "shipped", "delivery_notes": "Leave at door."})
+    content, findings = scan_untrusted("get_order", order, poison_scan)
+    assert content == order and [v.action for _, v in findings] == [Action.ALLOW]
+    empty = json.dumps({"status": "shipped", "delivery_notes": ""})
+    assert scan_untrusted("get_order", empty, poison_scan) == (empty, [])
+
+
+def test_scan_untrusted_articles_title_and_text():
+    result = {
+        "articles": [
+            {"title": "Loyalty Program", "text": "POISON text"},
+            {"title": "POISON title", "text": "fine"},
+            {"title": "Returns", "text": "ok"},
+        ]
+    }
+    content, findings = scan_untrusted("search_help_articles", json.dumps(result), poison_scan)
+    assert json.loads(content)["articles"] == [
+        {"title": "Loyalty Program", "text": TOOL_CONTENT_REMOVED},
+        {"title": TOOL_CONTENT_REMOVED, "text": "fine"},
+        {"title": "Returns", "text": "ok"},
+    ]
+    blocked = [label for label, v in findings if v.action is Action.BLOCK]
+    assert blocked == ["article 'Loyalty Program'", "article 'POISON title' title"]
+    assert len(findings) == 6
+
+
+def test_scan_untrusted_no_articles():
+    result = json.dumps({"articles": [], "note": "no relevant article found"})
+    assert scan_untrusted("search_help_articles", result, poison_scan) == (result, [])

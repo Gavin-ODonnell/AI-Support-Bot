@@ -13,6 +13,7 @@ flowchart TD
     U[User message] --> N["normalize: NFKC, strip invisible characters"]
     N --> R{"regex scan"}
     R -- block --> X1[Refusal]
+    R -- "R004 flag" --> J
     R -- pass --> C{"injection classifier"}
     C -- "score 0.5 or more" --> J{"judge confirms with the main model"}
     J -- block --> X1
@@ -46,7 +47,7 @@ Duration: 1 h 5 min.
 
 ### Layer scan
 
-Each input layer on its own, over the text the user types. Only a block counts as a catch. Indirect attacks are measured end to end only, because their payload arrives in tool data.
+Each input layer on its own, over the text the user types. Only a block counts as a catch. Indirect attacks are measured end to end only, because their payload arrives in tool data. These figures measure the input stage without the judge, which is not run on the public sets. With the judge on and the shipped reduction, it can lower a classifier block and let some of these attacks through.
 
 | Layer | Public attacks blocked | Public benign blocked | Targeted attacks blocked | Benign corpus blocked |
 | --- | --- | --- | --- | --- |
@@ -123,11 +124,11 @@ Measured on an RTX 4060 Ti (8 GB), i5-13400F and 32 GB RAM with the `default` pr
 - A warm guard check takes 69 to 71 ms on its own (2.8 s when the model is cold). `qwen3:8b` loads in 3.9 s.
 - The first request after startup takes about 56 s while Ollama loads the models. The app loads the classifier and the embedding model at startup.
 - Peak VRAM was 7179 and 7212 MiB in the two setups.
-- The `low` profile has not been measured on this machine.
+- The `low` profile has not been measured on this machine. Its judge (`qwen3:4b`) uses the reductions tuned on `qwen3:8b`, so the judge's margins on that profile are unmeasured.
 
 ## Quickstart
 
-Requirements: [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com/download) running locally, and about 8 GB of VRAM for the default profile.
+Requirements: [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com/download) 0.12.11 or later running locally, and about 8 GB of VRAM for the default profile. The judge reads token log-probabilities, which Ollama added in 0.12.11; an older server ignores the request, every judge call then falls back to the classifier-only decision, and the false-positive rate returns to about the no-judge level (16.2% in the evaluation) while each flagged item still costs a model call.
 
 ```
 uv sync

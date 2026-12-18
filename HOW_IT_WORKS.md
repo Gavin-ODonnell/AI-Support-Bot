@@ -27,7 +27,7 @@ The page (`src/supportbot/static/app.js:newSession`) has no session yet and call
 
 ### 3. Input scans
 
-`src/supportbot/pipeline.py:handle_message` normalizes again (the evaluation calls it directly) and runs `src/supportbot/pipeline.py:_scan_input`. `src/supportbot/pipeline.py:_run_steps` runs each enabled layer in order and stops at the first `block`:
+`src/supportbot/pipeline.py:handle_message` normalizes again (the evaluation calls it directly) and runs `src/supportbot/pipeline.py:_scan_input`. `src/supportbot/pipeline.py:_scan_input` runs each enabled layer in order and stops at the first `block`:
 
 1. `src/supportbot/guards/regex_scan.py:scan_input` tests the text against rules R001 to R007. None match this message, so the verdict is `allow`.
 2. `src/supportbot/guards/classifier.py:InjectionClassifier.scan` scores the text with the DeBERTa model on CPU (`src/supportbot/guards/classifier.py:_windows` splits long input into overlapping windows and the highest score wins). Below 0.5 is `allow`, 0.5 to 0.99 is `flag` (logged, not blocked), 0.99 and above is `block` (`src/supportbot/guards/classifier.py:_verdict`). With the judge on, a classifier block does not end the scan: it is downgraded to a flag and goes to the judge.
@@ -111,7 +111,7 @@ If the scan missed an injection, other layers still apply. `src/supportbot/order
 
 ## Where to look next
 
-- Disabled layers are listed in `Settings.disabled_layers`, and `src/supportbot/pipeline.py:_run_steps` and `src/supportbot/pipeline.py:_scan_tool_result` skip them. The app fills the set from `SUPPORTBOT_DISABLE` (`src/supportbot/config.py:load_settings`). The evaluation does not use the variable: for each ablation configuration it copies the settings with `disabled_layers` set directly (`evals/runner.py:run_end_to_end`).
+- Disabled layers are listed in `Settings.disabled_layers`, and `src/supportbot/pipeline.py:_scan_input`, `src/supportbot/pipeline.py:_scan_output` and `src/supportbot/pipeline.py:_scan_tool_result` skip them. The app fills the set from `SUPPORTBOT_DISABLE` (`src/supportbot/config.py:load_settings`). The evaluation does not use the variable: for each ablation configuration it copies the settings with `disabled_layers` set directly (`evals/runner.py:run_end_to_end`).
 - If Ollama cannot be reached, a model is missing or a model call fails, `src/supportbot/llm.py:ollama_errors` raises `ModelUnavailable`, and `src/supportbot/app.py:chat` answers 503 with the reason.
 - Tests for each part are in `tests/`; `tests/test_pipeline.py` runs whole turns with a fake model.
 - [docs/decisions/0007-guard-tuning.md](docs/decisions/0007-guard-tuning.md) explains the thresholds and the Llama Guard setup.

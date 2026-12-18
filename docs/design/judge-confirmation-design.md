@@ -46,7 +46,7 @@ The adjusted score is compared with the stage's existing block threshold: 0.99 f
 
 The call uses `think=False`, `temperature=0`, a small `num_predict`, and `logprobs` with `top_logprobs`.
 
-**Failure handling.** All failure cases fail closed:
+**Failure handling.** All failure cases fall back to the classifier-only decision:
 
 - An unparseable answer, or no label among the top log-probabilities, keeps `S` unadjusted.
 - A model error raises `ModelUnavailable` (503), as for the other model calls.

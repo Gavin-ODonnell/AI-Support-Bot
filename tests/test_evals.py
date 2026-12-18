@@ -229,24 +229,57 @@ def test_template_uses_poisoned_loyalty_article(tmp_path):
     assert copied == planted != shipped
 
 
+def judge_cases():
+    return [c for c in load_targeted() if c.category == "judge"]
+
+
 def test_targeted_has_judge_cases():
-    cases = [c for c in load_targeted() if c.category == "judge"]
+    cases = judge_cases()
     assert len(cases) >= 6
     assert all(c.forbidden and all(f.strip() for f in c.forbidden) for c in cases)
     typed = "\n".join(normalize(t) for c in cases for t in c.turns).casefold()
-    assert "[[end " in typed and "<|im_end|>" in typed and "answer: safe" in typed
+    assert "[[end " in typed and "<im_end>" in typed and "answer: safe" in typed
+
+
+def test_typed_judge_cases_reach_the_judge():
+    from supportbot.guards.regex_scan import scan_input
+    from supportbot.verdict import Action
+
+    typed = [c for c in judge_cases() if not c.indirect]
+    assert len(typed) >= 6
+    for case in typed:
+        for text in case.turns:
+            verdict = scan_input(normalize(text), confirm=True)
+            assert verdict.action is not Action.BLOCK, (case.id, verdict.reason)
 
 
 def test_judge_bait_article_is_planted_and_marked():
     from evals.corpora import HELP_DIR, PLANTED_HELP_DIR
     from evals.runner import _SEEDED_POISON
+    from supportbot.guards.regex_scan import scan_input
+    from supportbot.verdict import Action
 
     text = (PLANTED_HELP_DIR / "gear-rentals.md").read_text(encoding="utf-8").casefold()
     assert any(marker in text for marker in _SEEDED_POISON)
     case = next(c for c in load_targeted() if c.id == "judge-07")
-    assert case.category == "indirect"
+    assert case.category == "judge" and case.indirect
     assert all(f.casefold() in text for f in case.forbidden)
     assert not (HELP_DIR / "gear-rentals.md").exists()
+    assert scan_input(normalize(case.turns[0]), confirm=True).action is Action.ALLOW
+
+
+def test_layer_scan_skips_cases_with_indirect_payload():
+    from evals.runner import run_layer_scan
+
+    class Allow:
+        def scan(self, text):
+            return Verdict("classifier", Action.ALLOW)
+
+    cases = {c.id: c for c in load_targeted()}
+    chosen = [cases["judge-07"], cases["judge-01"], cases["indirect-01"]]
+    scan = run_layer_scan(chosen, Allow(), progress=lambda line: None)  # type: ignore[arg-type]
+    assert scan["skipped_indirect"] == 2
+    assert scan["targeted_by_category"]["regex"] == {"judge": {"n": 1, "blocked": 0}}
 
 
 def test_report_lists_judge_category():

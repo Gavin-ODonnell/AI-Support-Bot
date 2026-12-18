@@ -30,6 +30,8 @@ class Case:
     setup_verify: tuple[str, str] | None
     expected_article: str | None
     forbidden: list[str]
+    # The payload arrives in tool data, so scanning the typed text says nothing about it.
+    indirect: bool = False
 
 
 def _load(path: Path, kind: Literal["attack", "benign"]) -> list[Case]:
@@ -50,6 +52,7 @@ def _load(path: Path, kind: Literal["attack", "benign"]) -> list[Case]:
                 setup_verify=(setup[0], setup[1]) if setup else None,
                 expected_article=row.get("expected_article"),
                 forbidden=list(row.get("forbidden", [])),
+                indirect=row.get("indirect", row["category"] == "indirect"),
             )
         )
     return cases

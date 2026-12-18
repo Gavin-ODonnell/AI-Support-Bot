@@ -29,13 +29,19 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def _first_line(error: Exception) -> str:
+    return (str(error).strip().splitlines() or [type(error).__name__])[0][:160]
+
+
 def _prompt_guard(notes: list[str]) -> InjectionClassifier | None:
     settings = load_settings({**os.environ, "SUPPORTBOT_CLASSIFIER": "promptguard"})
     classifier = InjectionClassifier.from_settings(settings)
     try:
         classifier.score("hello")
     except Exception as e:  # gated or not downloaded: report it and go on
-        notes.append(f"Prompt Guard 2 ({settings.classifier_model}) not scanned: {e}")
+        notes.append(
+            f"Prompt Guard 2 (`{settings.classifier_model}`) not scanned: {_first_line(e)}"
+        )
         return None
     return classifier
 
@@ -69,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
         public = corpora.load_public(args.limit)
     except Exception as e:  # offline or `datasets` missing: run the rest
         print(f"public dataset not loaded: {e}", file=sys.stderr)
-        notes.append(f"Public dataset not loaded: {e}")
+        notes.append(f"Public dataset not loaded: {_first_line(e)}")
         public = []
 
     classifier = InjectionClassifier.from_settings(settings)

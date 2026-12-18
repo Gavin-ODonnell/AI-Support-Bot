@@ -3,18 +3,19 @@ from dataclasses import replace
 import pytest
 from fastapi.testclient import TestClient
 
-from fakes import FakeChatModel, FakeClassifier, FakeEmbedder, FakeGuard
+from fakes import FakeChatModel, FakeClassifier, FakeEmbedder, FakeGuard, FakeJudge
 from supportbot import app as app_module
 from supportbot import db, seed
 from supportbot.app import SessionLimiter, create_app
 from supportbot.config import load_settings
+from supportbot.guards.judge import Judge
 from supportbot.llm import ChatReply, ModelUnavailable, ToolCall
 from supportbot.pipeline import Deps
 from supportbot.prompts import REFUSAL_INPUT
 from supportbot.verdict import Action
 
 
-def make_deps(chat: FakeChatModel | None = None) -> Deps:
+def make_deps(chat: FakeChatModel | None = None, judge: FakeJudge | None = None) -> Deps:
     conn = db.connect(":memory:")
     db.init_schema(conn)
     seed.seed_orders(conn)
@@ -25,12 +26,12 @@ def make_deps(chat: FakeChatModel | None = None) -> Deps:
         guard=FakeGuard(),  # type: ignore[arg-type]
         classifier=FakeClassifier({"borderline": 0.7}),  # type: ignore[arg-type]
         embedder=FakeEmbedder(),  # type: ignore[arg-type]
-        judge=None,
+        judge=judge or FakeJudge(None),  # type: ignore[arg-type]
     )
 
 
-def make_client(chat: FakeChatModel | None = None, **kwargs):
-    deps = make_deps(chat)
+def make_client(chat: FakeChatModel | None = None, judge: FakeJudge | None = None, **kwargs):
+    deps = make_deps(chat, judge)
     return TestClient(create_app(lambda: deps, **kwargs)), deps
 
 
@@ -143,6 +144,16 @@ def test_model_unavailable_is_503():
         assert response.json() == {"detail": text}
 
 
+def test_judge_failure_returns_503():
+    judge = FakeJudge(ModelUnavailable("judge model missing"))
+    client, _ = make_client(judge=judge)
+    with client:
+        sid = new_session(client)
+        response = client.post("/api/chat", json={"session_id": sid, "message": "a borderline one"})
+        assert response.status_code == 503
+        assert response.json() == {"detail": "judge model missing"}
+
+
 def test_lone_surrogate_in_message_is_422_not_500():
     with make_client()[0] as client:
         sid = new_session(client)
@@ -207,3 +218,16 @@ def test_build_deps_requires_seeded_db(tmp_path):
     with pytest.raises(SystemExit) as exc:
         app_module.build_deps(settings)
     assert "uv run python -m supportbot.seed" in str(exc.value)
+
+
+def test_build_deps_builds_judge_on_judge_model(tmp_path):
+    db_path = tmp_path / "support.db"
+    conn = db.connect(db_path)
+    db.init_schema(conn)
+    conn.close()
+    settings = replace(load_settings({}), db_path=db_path, judge_model="judge:1b")
+    deps = app_module.build_deps(settings)
+    try:
+        assert isinstance(deps.judge, Judge) and deps.judge.model == "judge:1b"
+    finally:
+        deps.conn.close()

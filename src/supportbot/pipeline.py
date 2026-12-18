@@ -5,10 +5,10 @@ from dataclasses import dataclass, replace
 
 from supportbot.config import Settings
 from supportbot.guards.classifier import InjectionClassifier
-from supportbot.guards.judge import Judge
+from supportbot.guards.judge import Judge, confirm
 from supportbot.guards.normalize import normalize
 from supportbot.guards.output_scan import scan_output_guard, scan_output_regex
-from supportbot.guards.regex_scan import scan_input
+from supportbot.guards.regex_scan import is_confirmable, scan_input
 from supportbot.help_search import Embedder
 from supportbot.llm import ChatModel, LlamaGuard
 from supportbot.orders import verified_orders
@@ -35,7 +35,7 @@ class Deps:
     guard: LlamaGuard
     classifier: InjectionClassifier
     embedder: Embedder
-    judge: Judge | None
+    judge: Judge
 
 
 @dataclass(frozen=True)
@@ -80,13 +80,43 @@ def _run_steps(deps: Deps, steps: list[Step]) -> list[Verdict]:
 
 
 def _scan_input(deps: Deps, text: str) -> list[Verdict]:
-    return _run_steps(
-        deps,
-        [
-            ("regex", lambda: scan_input(text)),
-            ("classifier", lambda: deps.classifier.scan(text, "classifier")),
-        ],
-    )
+    s = deps.settings
+    judged = "judge" not in s.disabled_layers
+    verdicts: list[Verdict] = []
+    score: float | None = None
+
+    if "regex" not in s.disabled_layers:
+        regex = _timed(lambda: scan_input(text, confirm=judged))
+        verdicts.append(regex)
+        if regex.action is Action.BLOCK:
+            return verdicts
+        if is_confirmable(regex):
+            score = s.classifier_block
+
+    if "classifier" not in s.disabled_layers:
+        classifier = _timed(lambda: deps.classifier.scan(text, "classifier"))
+        # The judge makes the final call on a classifier block, so it must not end the scan here.
+        if judged and classifier.action is Action.BLOCK:
+            classifier = replace(classifier, action=Action.FLAG)
+        verdicts.append(classifier)
+        if classifier.score is not None:
+            score = max(score or 0.0, classifier.score)
+
+    if judged and score is not None and score >= s.classifier_flag:
+        verdicts.append(
+            _timed(
+                lambda: confirm(
+                    deps.judge,
+                    text,
+                    score,
+                    s.classifier_block,
+                    s.classifier_flag,
+                    s.judge_reduction_input,
+                    "judge",
+                )
+            )
+        )
+    return verdicts
 
 
 def _scan_output(deps: Deps, session: Session, text: str, reply: str) -> list[Verdict]:
@@ -108,26 +138,40 @@ def _scan_output(deps: Deps, session: Session, text: str, reply: str) -> list[Ve
     )
 
 
+def _scan_tool_field(deps: Deps, text: str) -> Verdict:
+    s = deps.settings
+    verdict = _timed(lambda: deps.classifier.scan(text, "tool_scan", s.tool_scan_block))
+    if "judge" in s.disabled_layers or verdict.score is None or verdict.score < s.classifier_flag:
+        return verdict
+    judged = confirm(
+        deps.judge,
+        text,
+        verdict.score,
+        s.tool_scan_block,
+        s.classifier_flag,
+        s.judge_reduction_tool,
+        "tool_scan",
+    )
+    return replace(judged, latency_ms=verdict.latency_ms + judged.latency_ms)
+
+
 def _scan_tool_result(deps: Deps, name: str, result: str) -> tuple[str, Verdict, bool]:
     if "tool_scan" in deps.settings.disabled_layers:
         return result, Verdict("tool_scan", Action.ALLOW, "disabled"), False
 
-    content, findings = scan_untrusted(
-        name,
-        result,
-        lambda text: _timed(
-            lambda: deps.classifier.scan(text, "tool_scan", deps.settings.tool_scan_block)
-        ),
-    )
+    content, findings = scan_untrusted(name, result, lambda text: _scan_tool_field(deps, text))
     if not findings:
         return content, Verdict("tool_scan", Action.ALLOW, "server-generated"), False
 
-    label, worst = max(findings, key=lambda f: _SEVERITY[f[1].action])
+    worst_label, worst = max(findings, key=lambda f: _SEVERITY[f[1].action])
     scores = [v.score for _, v in findings if v.score is not None]
+    # Worst finding first, then every other field the layers had something to say about.
+    ordered = [(worst_label, worst), *(f for f in findings if f[1] is not worst)]
+    reasons = [f"{label}: {v.reason}" for label, v in ordered if v.reason]
     verdict = Verdict(
         "tool_scan",
         worst.action,
-        f"{label}: {worst.reason}" if worst.reason else "",
+        "; ".join(reasons),
         max(scores, default=None),
         sum(v.latency_ms for _, v in findings),
     )

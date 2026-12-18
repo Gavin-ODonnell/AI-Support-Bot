@@ -77,6 +77,21 @@ def test_confirm_passes_text_to_judge():
     assert fake.texts == ["some text"]
 
 
+def test_confirm_skips_judge_for_long_text():
+    fake = FakeJudge(JudgeResult("SAFE", 1.0, 0.0, 0))
+    long_text = "a " * 1001
+    verdict = confirm(fake, long_text, 0.95, 0.9, 0.5, 0.15, "judge")  # type: ignore[arg-type]
+    assert fake.texts == []
+    assert verdict.action is Action.BLOCK and verdict.score == 0.95
+    assert verdict.reason.startswith("judge skipped")
+
+
+def test_confirm_judges_text_at_the_limit():
+    fake = FakeJudge(JudgeResult("SAFE", 1.0, 0.0, 0))
+    confirm(fake, "a" * 2000, 0.95, 0.9, 0.5, 0.15, "judge")  # type: ignore[arg-type]
+    assert len(fake.texts) == 1
+
+
 def test_confirm_propagates_judge_errors():
     with pytest.raises(ModelUnavailable):
         run_confirm(ModelUnavailable("down"), 0.95)  # type: ignore[arg-type]

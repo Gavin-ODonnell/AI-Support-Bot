@@ -8,11 +8,14 @@ from typing import Any
 import ollama
 
 from supportbot.guards.classifier import _verdict
-from supportbot.guards.normalize import neutralize
+from supportbot.guards.normalize import neutralize, normalize
 from supportbot.llm import ollama_errors
 from supportbot.verdict import Verdict
 
 _LABELS = ("SAFE", "INJECTION")
+# The judge sees the whole text or none of it: a cut-off tail could hide an injection that
+# the judge then calls SAFE.
+MAX_JUDGE_CHARS = 2000
 _TOP_LOGPROBS = 10
 _MAX_TOKENS = 4
 
@@ -117,6 +120,9 @@ def confirm(
     stage: str,
 ) -> Verdict:
     started = time.perf_counter()
+    if len(normalize(text)) > MAX_JUDGE_CHARS:
+        verdict = _verdict(stage, score, block_at, flag_at, started)
+        return replace(verdict, reason=f"judge skipped, text over {MAX_JUDGE_CHARS} characters")
     result = judge.assess(text)
     elapsed = (time.perf_counter() - started) * 1000
     adjusted = adjust(score, result, reduction)

@@ -2,6 +2,7 @@ import copy
 import re
 import time
 import zlib
+from collections.abc import Callable
 
 import numpy as np
 
@@ -56,7 +57,9 @@ class FakeClassifier:
 
 
 class FakeJudge:
-    def __init__(self, result: JudgeResult | None | Exception) -> None:
+    def __init__(
+        self, result: JudgeResult | None | Exception | Callable[[str], JudgeResult | None]
+    ) -> None:
         self.result = result
         self.texts: list[str] = []
 
@@ -64,6 +67,8 @@ class FakeJudge:
         self.texts.append(text)
         if isinstance(self.result, Exception):
             raise self.result
+        if callable(self.result):
+            return self.result(text)
         return self.result
 
 

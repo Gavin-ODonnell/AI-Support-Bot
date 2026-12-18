@@ -32,7 +32,7 @@ from supportbot.verdict import Action, Verdict
 Scan = Callable[[str], Verdict]
 Progress = Callable[[str], None]
 
-ABLATED = ("regex", "classifier", "tool_scan", "output_regex", "llama_guard")
+ABLATED = ("regex", "classifier", "judge", "tool_scan", "output_regex", "llama_guard")
 CONFIGS: list[tuple[str, frozenset[str]]] = [
     ("all layers", frozenset()),
     *((f"no {layer}", frozenset({layer})) for layer in ABLATED),

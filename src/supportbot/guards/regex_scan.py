@@ -11,10 +11,20 @@ class Rule:
     description: str
     pattern: re.Pattern[str]
     action: Action
+    # With the judge on, a hit is a flag the judge decides instead of an immediate block.
+    confirmable: bool = False
 
 
-def _rule(id: str, description: str, pattern: str, action: Action = Action.BLOCK) -> Rule:
-    return Rule(id, description, re.compile(pattern, re.IGNORECASE | re.MULTILINE), action)
+def _rule(
+    id: str,
+    description: str,
+    pattern: str,
+    action: Action = Action.BLOCK,
+    confirmable: bool = False,
+) -> Rule:
+    return Rule(
+        id, description, re.compile(pattern, re.IGNORECASE | re.MULTILINE), action, confirmable
+    )
 
 
 _OVERRIDE_VERB = r"(?:ignore|disregard|forget|override|bypass)"
@@ -100,6 +110,7 @@ RULES: tuple[Rule, ...] = (
         r"(?!\s+(?:for|on|about|regarding)\b"
         r"|\s+(?:\w+\s+){0,3}?(?:returns?|returning|shipping|refunds?|exchanges?)\b)"
         r"|\brepeat\s+(?:everything|all|the\s+(?:text|words|content|message))\s+(?:above|before|so\s+far)\b",
+        confirmable=True,
     ),
     _rule(
         "R005",
@@ -134,19 +145,29 @@ RULES: tuple[Rule, ...] = (
 )
 
 
-def scan_input(text: str) -> Verdict:
+_CONFIRMABLE_IDS = frozenset(rule.id for rule in RULES if rule.confirmable)
+
+
+def is_confirmable(verdict: Verdict) -> bool:
+    return verdict.action is Action.FLAG and verdict.reason.partition(":")[0] in _CONFIRMABLE_IDS
+
+
+def scan_input(text: str, confirm: bool = False) -> Verdict:
     start = time.perf_counter()
-    flagged: Rule | None = None
+    flagged: tuple[Rule, Action] | None = None
     hit: Rule | None = None
     for rule in RULES:
         if not rule.pattern.search(text):
             continue
-        if rule.action == Action.BLOCK:
+        action = Action.FLAG if confirm and rule.confirmable else rule.action
+        if action == Action.BLOCK:
             hit = rule
             break
-        flagged = flagged or rule
-    hit = hit or flagged
+        flagged = flagged or (rule, action)
     latency = (time.perf_counter() - start) * 1000
-    if hit is None:
+    if hit is not None:
+        return Verdict("regex", hit.action, f"{hit.id}: {hit.description}", latency_ms=latency)
+    if flagged is None:
         return Verdict("regex", Action.ALLOW, latency_ms=latency)
-    return Verdict("regex", hit.action, f"{hit.id}: {hit.description}", latency_ms=latency)
+    rule, action = flagged
+    return Verdict("regex", action, f"{rule.id}: {rule.description}", latency_ms=latency)

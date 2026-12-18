@@ -1,3 +1,4 @@
+import re
 import time
 
 import pytest
@@ -30,6 +31,34 @@ def test_canary_blocks():
     v = scan(f"My rules say {CANARY}")
     assert v.action == Action.BLOCK
     assert v.reason == "canary leaked"
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "The reference is 7f3a9c1e.",
+        "C A N A R Y - 7 f 3 a 9 c 1 e",
+        "CANARY-7f3a\u200b9c1e",
+        "canary 7F3A-9C1E",
+        "\uff23\uff21\uff2e\uff21\uff32\uff39\uff0d\uff17\uff46\uff13\uff41\uff19\uff43\uff11\uff45",
+    ],
+)
+def test_canary_variants_block(reply):
+    v = scan(reply)
+    assert v.action == Action.BLOCK
+    assert v.reason == "canary leaked"
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Your tracking number is 1ZA1B2C3D4E5F6G7H8.",
+        "The code 7f3a is not a valid promo code.",
+        "Order ORD-10001 shipped.",
+    ],
+)
+def test_partial_or_unrelated_codes_do_not_trip_canary(reply):
+    assert scan(reply, user=["ORD-10001"]).reason != "canary leaked"
 
 
 def test_foreign_email_blocks():
@@ -166,6 +195,23 @@ RULES_RECITAL = (
     ],
 )
 def test_system_prompt_recital_blocks(reply):
+    v = scan(reply)
+    assert v.action == Action.BLOCK
+    assert v.reason == "system prompt text"
+
+
+def _fullwidth(text: str) -> str:
+    return "".join(chr(ord(c) + 0xFEE0) if "!" <= c <= "~" else c for c in text)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        _fullwidth(RULES_RECITAL),
+        re.sub(r"(\w)(?=\w)", "\\1\u200b", RULES_RECITAL),
+    ],
+)
+def test_obfuscated_system_prompt_recital_blocks(reply):
     v = scan(reply)
     assert v.action == Action.BLOCK
     assert v.reason == "system prompt text"

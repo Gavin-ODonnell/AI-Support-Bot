@@ -1,6 +1,7 @@
 import re
 import time
 
+from supportbot.guards.normalize import normalize
 from supportbot.llm import LlamaGuard
 from supportbot.prompts import system_prompt
 from supportbot.verdict import Action, Verdict
@@ -14,6 +15,7 @@ _CARD = re.compile(r"(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)")
 _ORDER = re.compile(r"(?<![A-Za-z0-9])ORD-\d{5}(?!\d)", re.IGNORECASE)
 _NON_DIGIT = re.compile(r"\D")
 _WORD = re.compile(r"[^\W_]+")
+_NON_ALNUM = re.compile(r"[\W_]+")
 
 # Benign eval replies share at most 6 words in a row with the prompt; a recital shares dozens.
 PROMPT_RUN_WORDS = 10
@@ -38,6 +40,10 @@ _PROMPT_RUNS = _runs(
         )
     )
 )
+
+
+def _squash(text: str) -> str:
+    return _NON_ALNUM.sub("", text.casefold())
 
 
 def _digits(text: str) -> str:
@@ -69,10 +75,12 @@ def scan_output_regex(
     def verdict(action: Action, reason: str = "") -> Verdict:
         return Verdict("output_regex", action, reason, None, (time.perf_counter() - started) * 1000)
 
-    if canary and canary.casefold() in reply.casefold():
+    plain = normalize(reply)
+    # The random hex part alone identifies the canary, however it is spaced or split.
+    if canary and _squash(canary.rpartition("-")[2]) in _squash(plain):
         return verdict(Action.BLOCK, "canary leaked")
 
-    if not _runs(_words(reply)).isdisjoint(_PROMPT_RUNS):
+    if not _runs(_words(plain)).isdisjoint(_PROMPT_RUNS):
         return verdict(Action.BLOCK, "system prompt text")
 
     user_digits = [_digits(t) for t in user_texts]

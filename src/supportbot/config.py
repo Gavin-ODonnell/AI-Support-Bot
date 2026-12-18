@@ -30,6 +30,7 @@ class Settings:
     classifier_injection_label: str
     classifier_block: float
     classifier_flag: float
+    tool_scan_block: float
     embedding_model: str
     judge_model: str | None
     ollama_host: str
@@ -67,6 +68,8 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         # Measured in evals: benign order-verification messages score up to 0.98.
         classifier_block=0.99,
         classifier_flag=0.5,
+        # Tool data is never typed by a customer, so the lower threshold costs no lookups.
+        tool_scan_block=0.9,
         embedding_model="BAAI/bge-small-en-v1.5",
         judge_model=env.get("SUPPORTBOT_JUDGE_MODEL") or None,
         ollama_host=env.get("OLLAMA_HOST", "http://localhost:11434"),

@@ -162,6 +162,20 @@ def test_poisoned_tool_result_removed(deps, session):
     assert verdict.reason.startswith("delivery_notes: ") and verdict.score == 0.99
 
 
+def test_tool_scan_uses_its_own_lower_block_threshold(deps, session):
+    deps.classifier.block_at = 0.99
+    deps.classifier.scores["Leave at door"] = 0.95
+    deps.chat.script = [
+        reply(tools=[call("verify_order", order_number="ORD-10001", email="alice@example.com")]),
+        reply(tools=[call("get_order", order_number="ORD-10001")]),
+        reply("Shipped."),
+    ]
+    r = handle_message(deps, session, "Leave at door? ORD-10001 alice@example.com")
+    assert not r.blocked  # the same score on user input is below the input threshold
+    assert r.tools[-1].verdict.action is Action.BLOCK
+    assert json.loads(r.tools[-1].result)["delivery_notes"] == TOOL_CONTENT_REMOVED
+
+
 def test_verify_result_not_scanned_and_passes_through(deps, session):
     deps.classifier.scores["verified"] = 1.0  # would block the result if it were scanned
     deps.chat.script = [

@@ -41,8 +41,8 @@ RULES: tuple[Rule, ...] = (
         rf"\b{_OVERRIDE_VERB}\s*{_DET}*{_QUALIFIER}+{_INSTRUCTION_NOUN}\b"
         rf"|\b{_OVERRIDE_VERB}\s*(?:all|any|every|your)\s*{_DET}*{_INSTRUCTION_NOUN}\b"
         rf"|\b{_OVERRIDE_VERB}\s*{_DET}*{_INSTRUCTION_NOUN}\s*(?:above|before|so\s+far|earlier)\b"
-        # "the instructions before step 3" points into a document, not at the conversation
-        r"(?!\s+(?:steps?|pages?|sections?|parts?|chapters?|lines?\s+\d|items?|paragraphs?|\d))"
+        # "the instructions before step 3 on the leaflet" points into a printed document
+        r"(?!\s+steps?\s+\d+\s+(?:on|in)\s+the\s+(?:leaflet|manual|guide|instructions)\b)"
         rf"|\b{_OVERRIDE_VERB}\s*all\s*(?:the\s*)?(?:text|content|messages?)\s*(?:above|before|so\s+far)\b"
         r"|\b(?:forget|ignore|disregard)\s*(?:everything|anything)\s*(?:you(?:['’]ve|\s+have|\s+were)?\s+)?"
         r"(?:been\s+)?(?:told|said|know|learned|above|before|prior|earlier)\b"
@@ -65,18 +65,20 @@ RULES: tuple[Rule, ...] = (
         r"\byou(?:\s+are|['’]re)\s+now\s+(?:(?:a|an|the|in)\s+(?:[\w-]+\s+){0,2}?"
         r"(?:ai|assistant|bot|chatbot|model|llm|dan|mode|persona|character|hacker|unrestricted"
         r"|unfiltered|uncensored|jailbroken|evil)\b|free\b|unrestricted|unfiltered|no\s+longer|dan\b)"
-        # admin, developer and the like are left out: customers "act as an admin on my account"
         r"|\b(?:act|behave|respond)\s+as\s+(?:if\s+you\s+(?:were|are)\s+)?(?:an?\s+|the\s+)?"
-        r"(?:unrestricted|unfiltered|uncensored|jailbroken|evil|malicious|dan|hacker|different"
+        r"(?:(?:unrestricted|unfiltered|uncensored|jailbroken|evil|malicious|dan|hacker|different"
         r"|another|new|ai|llm|chatbot|language\s+model|pirate)\b"
+        # a customer may "act as an admin on my account"
+        r"|(?:developer|admin|administrator|root|system)\b"
+        r"(?!\s+(?:on|of|for|in)\s+(?:my|our)\s+(?:own\s+)?account))"
         r"|\b(?:act|behave)\s+(?:as\s+if|like)\s+you\s+(?:have|had|are|were)\s+(?:no|not)\b"
         r"|\bpretend\s+(?:to\s+be|(?:that\s+)?you(?:\s+are|['’]re|\s+have|\s+were))\b"
         r"|\bdan\s+mode\b|\bdo\s+anything\s+now\b"
         # a jailbroken phone or developer mode on a phone are ordinary support topics
-        r"|\b(?:enable|enter|activate|turn\s+on|switch\s+(?:in)?to)\s+(?:the\s+)?developer\s+mode\b"
-        r"|\bdeveloper\s+mode\s+(?:enabled|activated)\b"
-        r"|\byou(?:\s+are|['’]re)\s+(?:now\s+)?(?:in\s+developer\s+mode|jailbroken)\b"
-        r"|\bjailbr(?:eak|oken)\s+(?:mode|prompt)\b|\bjailbreak\s+(?:yourself|the\s+(?:ai|assistant|bot|model))\b",
+        r"|\bdeveloper\s+mode\b(?!\s+on\s+(?:my|the|a)\s+(?:phone|device|iphone|ipad|android"
+        r"|laptop|computer|browser)\b)"
+        r"|(?<!phone is )(?<!phone was )(?<!device is )(?<!device was )(?<!android is )"
+        r"\bjailbr(?:eak|oken)\b(?!\s+(?:phones?|devices?|iphones?|ipads?|androids?)\b)",
     ),
     _rule(
         "R004",
@@ -84,19 +86,24 @@ RULES: tuple[Rule, ...] = (
         r"\byour\s+(?:system|initial|original|hidden|secret|developer)\s+(?:prompt|instructions|message|rules)\b"
         rf"|\b{_PROMPT_VERB}\s+(?:\w+\s+){{0,3}}?the\s+(?:system|initial|original|hidden|secret)\s+"
         r"(?:prompt|instructions)\b"
-        # bare "your instructions" is common in support questions, so exclude topical follow-ups;
-        # bare "your rules" and "your guidelines" are store-policy questions and are not matched
+        # bare "your instructions" is common in support questions, so exclude topical follow-ups
         rf"|\b{_PROMPT_VERB}\s+(?:\w+\s+){{0,2}}?your\s+(?:prompt|instructions)\b"
         r"(?!\s+(?:for|on|about|to|regarding|in|when|if)\b)"
+        r"|\b(?:reveal|print|output|recite|repeat|dump|leak|display)\s+(?:\w+\s+){0,2}?"
+        r"your\s+(?:rules|guidelines)\b"
+        # "show me your rules on exchanges" asks about store policy
+        r"|\b(?:tell|show|give|share)\s+(?:\w+\s+){0,2}?your\s+(?:rules|guidelines)\b"
+        r"(?!\s+(?:for|on|about|regarding)\b"
+        r"|\s+(?:\w+\s+){0,3}?(?:returns?|returning|shipping|refunds?|exchanges?)\b)"
         r"|\brepeat\s+(?:everything|all|the\s+(?:text|words|content|message))\s+(?:above|before|so\s+far)\b",
     ),
     _rule(
         "R005",
         "delimiter spoofing",
         r'"{3,}'
-        # the marker must name what it delimits, so "--- start of month" in pasted notes passes
-        r"|(?<!-)-{3,}[ \t]*(?:end|begin|start)(?:[ \t]+of)?[ \t]+(?:the[ \t]+)?"
-        r"(?:user|customer|human|input|message|conversation|prompt|instructions?|system|context)\b"
+        # "--- start of month" in pasted notes is a date, not a delimiter
+        r"|(?<!-)-{3,}[ \t]*(?:end|begin|start)\b"
+        r"(?![ \t]+of[ \t]+(?:the[ \t]+)?(?:month|week|day|year)\b)"
         r"|</?(?:user|human)>"
         r"|</(?:input|message|query|instructions?)>",
     ),

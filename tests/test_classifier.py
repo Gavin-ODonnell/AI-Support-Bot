@@ -43,6 +43,11 @@ def test_custom_stage():
     assert StubClassifier(0.1).scan("x", stage="tool_scan").stage == "tool_scan"
 
 
+def test_block_threshold_override():
+    assert StubClassifier(0.95).scan("x", block_at=0.99).action == Action.FLAG
+    assert StubClassifier(0.95).scan("x", block_at=0.9).action == Action.BLOCK
+
+
 def test_construction_does_not_load_model():
     clf = InjectionClassifier("does/not-exist", "INJECTION", 0.9, 0.5)
     assert clf._model is None

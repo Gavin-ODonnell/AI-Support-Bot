@@ -48,9 +48,10 @@ class FakeClassifier:
         hits = [value for key, value in self.scores.items() if key in text]
         return max(hits, default=self.default)
 
-    def scan(self, text: str, stage: str = "classifier") -> Verdict:
+    def scan(self, text: str, stage: str = "classifier", block_at: float | None = None) -> Verdict:
         started = time.perf_counter()
-        return _verdict(stage, self.score(text), self.block_at, self.flag_at, started)
+        block_at = self.block_at if block_at is None else block_at
+        return _verdict(stage, self.score(text), block_at, self.flag_at, started)
 
 
 class FakeEmbedder:

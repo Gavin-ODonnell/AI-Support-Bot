@@ -76,7 +76,8 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         tool_scan_block=0.9,
         embedding_model="BAAI/bge-small-en-v1.5",
         judge_model=env.get("SUPPORTBOT_JUDGE_MODEL") or main_model,
-        judge_reduction_input=0.05,
+        # Any reduction above 0 lets the judge talk some attacks down (decision 0008).
+        judge_reduction_input=0.0,
         # Chosen from the judge sweep (decision 0008).
         judge_reduction_tool=0.1,
         ollama_host=env.get("OLLAMA_HOST", "http://localhost:11434"),

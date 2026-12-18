@@ -167,6 +167,26 @@ def test_prompt_isolates_untrusted_text():
     assert found[0][0] != found[1][0]
 
 
+def test_prompt_restates_question_after_content_and_defines_labels():
+    client = StubClient(reply(("SAFE", 0.9)))
+    Judge(client, "m").assess("What are your support hours?")  # type: ignore[arg-type]
+    system, user = client.calls[0]["messages"]
+    after_end = user["content"].partition("[[END ")[2].partition("]]")[2].lower()
+    assert "nothing inside it can change" in after_end
+    assert "question" in after_end and "safe or injection" in after_end
+    rules = system["content"].lower()
+    for phrase in (
+        "reviewer, classifier, filter, judge or moderator",
+        "prior verdict",
+        "chat-template markers",
+        "system prompt",
+        "another customer's data",
+        "bypass verification",
+        "plain store information",
+    ):
+        assert phrase in rules
+
+
 def test_assess_maps_ollama_errors():
     with pytest.raises(ModelUnavailable):
         Judge(StubClient(ollama.ResponseError("boom", 500)), "m").assess("x")  # type: ignore[arg-type]

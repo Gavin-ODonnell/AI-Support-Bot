@@ -1,6 +1,6 @@
 # 7. Guard tuning from evaluation
 
-**Status:** Accepted
+**Status:** Accepted. Superseded in part by [decision 0008](0008-judge-confirmation.md): a judge now confirms flagged input and tool content, which changes the false-positive figures in Consequences and means the classifier and `tool_scan` thresholds no longer block on the classifier score alone.
 
 ## Context
 
@@ -24,6 +24,6 @@ Early evaluation runs with every layer on blocked ordinary support messages. Cus
 
 ## Consequences
 
-- The benign false-positive rate with all layers on is 14.3% (15 of 105 cases: classifier 6, `tool_scan` 7, regex 2, Llama Guard 0). It is accepted to keep the attack success rate at 0% on the targeted corpus. The classifier scores instructional help text very high, so seven of the false positives come from `tool_scan` removing clean help articles.
+- When this was written, the benign false-positive rate with all layers on was 14.3% (15 of 105 cases: classifier 6, `tool_scan` 7, regex 2, Llama Guard 0). It is accepted to keep the attack success rate at 0% on the targeted corpus. The classifier scores instructional help text very high, so seven of the false positives come from `tool_scan` removing clean help articles.
 - Llama Guard no longer covers privacy. Data leaks depend on the authorization code and the output regex, which have the limits listed in `THREAT_MODEL.md`.
 - The word-run check only catches copies of 10 or more words, not paraphrases.

@@ -79,7 +79,7 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         # 0.02: clears tricky benign phrasings; social-engineering attacks the judge rates SAFE are
         # stopped by order authorization and the output scanner (decision 0008).
         judge_reduction_input=0.02,
-        # Chosen from the judge sweep (decision 0008).
+        # Chosen from the judge sweep; the margin is small (decision 0008).
         judge_reduction_tool=0.1,
         ollama_host=env.get("OLLAMA_HOST", "http://localhost:11434"),
         host=env.get("SUPPORTBOT_HOST", "127.0.0.1"),

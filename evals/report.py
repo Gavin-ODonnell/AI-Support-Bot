@@ -45,7 +45,9 @@ def _layer_scan(scan: dict) -> list[str]:
         "",
         "Each input layer on its own, over the text the user types. Only a block counts as a "
         "catch. Indirect attacks are measured end to end only, because their payload arrives "
-        "in tool data.",
+        "in tool data. These figures measure the input stage without the judge, which is not "
+        "run on the public sets. With the judge on and the shipped reduction, it can lower a "
+        "classifier block and let some of these attacks through.",
         "",
         "| Layer | Public attacks blocked | Public benign blocked "
         "| Targeted attacks blocked | Benign corpus blocked |",

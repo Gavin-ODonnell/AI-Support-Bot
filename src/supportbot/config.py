@@ -34,6 +34,7 @@ class Settings:
     embedding_model: str
     judge_model: str | None
     ollama_host: str
+    host: str
     num_ctx: int
     disabled_layers: frozenset[str]
 
@@ -73,6 +74,7 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         embedding_model="BAAI/bge-small-en-v1.5",
         judge_model=env.get("SUPPORTBOT_JUDGE_MODEL") or None,
         ollama_host=env.get("OLLAMA_HOST", "http://localhost:11434"),
+        host=env.get("SUPPORTBOT_HOST", "127.0.0.1"),
         num_ctx=8192,
         disabled_layers=disabled,
     )

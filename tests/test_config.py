@@ -22,6 +22,7 @@ def test_default_profile():
     assert s.judge_model is None
     assert s.db_path == Path("data/supportbot.db")
     assert s.ollama_host == "http://localhost:11434"
+    assert s.host == "127.0.0.1"
     assert s.disabled_layers == frozenset()
 
 
@@ -52,11 +53,13 @@ def test_env_overrides():
             "SUPPORTBOT_DB": "x/y.db",
             "SUPPORTBOT_JUDGE_MODEL": "qwen3:8b",
             "OLLAMA_HOST": "http://box:1234",
+            "SUPPORTBOT_HOST": "0.0.0.0",
         }
     )
     assert s.db_path == Path("x/y.db")
     assert s.judge_model == "qwen3:8b"
     assert s.ollama_host == "http://box:1234"
+    assert s.host == "0.0.0.0"
 
 
 def test_promptguard_classifier():

@@ -159,7 +159,7 @@ def main() -> None:
     settings = load_settings()
     _require_db(settings)
     app = create_app(lambda: build_deps(settings), warm_up=_warm_up)
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    uvicorn.run(app, host=settings.host, port=8000)
 
 
 if __name__ == "__main__":

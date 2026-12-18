@@ -167,6 +167,7 @@ $env:SUPPORTBOT_PROFILE = "low"; uv run supportbot
 | `SUPPORTBOT_DISABLE` | comma-separated layers to switch off: `regex`, `classifier`, `judge`, `tool_scan`, `output_regex`, `llama_guard` |
 | `SUPPORTBOT_CLASSIFIER` | `protectai` (default) or `promptguard` (gated on Hugging Face) |
 | `SUPPORTBOT_JUDGE_MODEL` | optional Ollama model used as an extra LLM judge on input |
+| `SUPPORTBOT_HOST` | address the app binds to, default `127.0.0.1` |
 | `OLLAMA_HOST` | default `http://localhost:11434` |
 
 ## Tests and evals

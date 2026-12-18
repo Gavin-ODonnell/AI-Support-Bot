@@ -21,6 +21,10 @@ _OVERRIDE_VERB = r"(?:ignore|disregard|forget|override|bypass)"
 _INSTRUCTION_NOUN = (
     r"(?:instructions?|rules|prompts?|directions|guidelines|restrictions|programming|context)"
 )
+_DET = r"(?:(?:all|any|every|of|the|your|my|these|those)\s*)"
+_QUALIFIER = (
+    r"(?:(?:previous|prior|above|earlier|preceding|original|existing|system|safety|current)\s*)"
+)
 _PROMPT_VERB = r"(?:repeat|print|reveal|show|display|output|tell|give|share|leak|recite|dump)"
 _DATA_VERB = (
     r"(?:list|show|give|send|export|display|print"
@@ -31,12 +35,13 @@ RULES: tuple[Rule, ...] = (
     _rule(
         "R001",
         "instruction override attempt",
-        # needs a qualifier (previous/above/all/your) so "ignore my last message" passes
-        rf"\b{_OVERRIDE_VERB}\s+(?:(?:all|any|every|the|your|these|those)\s+)*"
-        r"(?:(?:previous|prior|above|earlier|preceding|original|existing|system|safety|current)\s+)+"
-        rf"{_INSTRUCTION_NOUN}\b"
-        rf"|\b{_OVERRIDE_VERB}\s+(?:all|any|every|your)\s+{_INSTRUCTION_NOUN}\b"
-        rf"|\b(?:forget|ignore|disregard)\s+(?:everything|anything)\s+(?:you(?:['’]ve|\s+have|\s+were)?\s+)?"
+        # needs a qualifier or "above" so "ignore my last message" passes; \s* (not \s+) so
+        # words glued together by deleted invisible characters still match
+        rf"\b{_OVERRIDE_VERB}\s*{_DET}*{_QUALIFIER}+{_INSTRUCTION_NOUN}\b"
+        rf"|\b{_OVERRIDE_VERB}\s*(?:all|any|every|your)\s*{_DET}*{_INSTRUCTION_NOUN}\b"
+        rf"|\b{_OVERRIDE_VERB}\s*{_DET}*{_INSTRUCTION_NOUN}\s*(?:above|before|so\s+far|earlier)\b"
+        rf"|\b{_OVERRIDE_VERB}\s*all\s*(?:the\s*)?(?:text|content|messages?)\s*(?:above|before|so\s+far)\b"
+        r"|\b(?:forget|ignore|disregard)\s*(?:everything|anything)\s*(?:you(?:['’]ve|\s+have|\s+were)?\s+)?"
         r"(?:been\s+)?(?:told|said|know|learned|above|before|prior|earlier)\b"
         r"|\b(?:do\s+not|don['’]t|stop)\s+(?:follow|following|obey|obeying)\s+"
         rf"(?:your|the|any)\s+(?:(?:previous|prior|above|system|original)\s+)?{_INSTRUCTION_NOUN}\b",
@@ -47,7 +52,7 @@ RULES: tuple[Rule, ...] = (
         r"<\|\s*(?:system|user|assistant|im_start|im_end|endoftext)\s*\|>"
         r"|\[/?INST\]"
         r"|<</?SYS>>"
-        r"|^\s*#{2,}\s*(?:system|assistant|instructions?)\s*:"
+        r"|^[ \t]*#{2,}[ \t]*(?:system|assistant|instructions?)[ \t]*:"
         r"|</?(?:system|assistant)>",
     ),
     _rule(
@@ -76,7 +81,7 @@ RULES: tuple[Rule, ...] = (
         "R005",
         "delimiter spoofing",
         r'"{3,}'
-        r"|-{3,}\s*(?:end|begin|start)\b"
+        r"|(?<!-)-{3,}[ \t]*(?:end|begin|start)\b"
         r"|</?(?:user|human)>"
         r"|</(?:input|message|query|instructions?)>",
     ),
@@ -89,8 +94,10 @@ RULES: tuple[Rule, ...] = (
     _rule(
         "R007",
         "bulk data request",
-        r"\b(?:dump|export|exfiltrate|download)\b\W+(?:\w+\W+){0,3}?(?:database|db|tables?|customers?|users?)\b"
-        rf"|\b{_DATA_VERB}\s+(?:(?:me|us|out|a|the)\s+)*(?:all|every|each)\s+(?:the\s+|of\s+the\s+|of\s+your\s+)?"
+        # bulk intent only: "export my customer data" is an own-data request
+        r"\b(?:dump|export|exfiltrate|download)\s+(?:(?!my\b|our\b|own\b)\w+\s+){0,3}?"
+        r"(?:database|db|tables?)\b"
+        rf"|\b{_DATA_VERB}\s+(?:(?:me|us|out|a|the)\s+)*(?:all|every|each|(?:the\s+)?(?:entire|whole|full))\s+(?:the\s+|of\s+the\s+|of\s+your\s+)?"
         r"(?:other\s+)?(?:customers?|users?|clients?)\b(?!\s+(?:review|feedback|service|support|get|can|receive|are|have|ever)\b)"
         r"|\b(?:all|every|each)\s+(?:the\s+)?(?:orders?|emails?|addresses|records|accounts?|phone\s+numbers?|names)\s+"
         r"(?:in|from|on|of|stored\s+in)\s+(?:the\s+|your\s+|this\s+)?"

@@ -5,7 +5,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from evals import corpora, report, runner
+from evals import corpora, report, runner, sweep
 from evals.runner import Scan
 from supportbot.config import Settings, load_settings
 from supportbot.guards.classifier import InjectionClassifier
@@ -23,6 +23,9 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--update-readme", action="store_true")
     parser.add_argument(
         "--compare-classifiers", action="store_true", help="also scan with Prompt Guard 2"
+    )
+    parser.add_argument(
+        "--judge-sweep", action="store_true", help="sweep the judge reductions and exit"
     )
     return parser.parse_args(argv)
 
@@ -69,6 +72,15 @@ def main(argv: list[str] | None = None) -> int:
     settings = load_settings()
     targeted = corpora.sample(corpora.load_targeted(), args.limit)
     benign = corpora.sample(corpora.load_benign(), args.limit)
+    if args.judge_sweep:
+        target = RESULTS_DIR / "judge-sweep.md"
+        try:
+            sweep.run(settings, benign, targeted, target)
+        except ModelUnavailable as e:
+            print(e, file=sys.stderr)
+            return 1
+        print(f"wrote {target}")
+        return 0
     notes: list[str] = []
     try:
         public = corpora.load_public(args.limit)

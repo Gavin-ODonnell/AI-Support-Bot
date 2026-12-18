@@ -424,7 +424,7 @@ def test_tool_scan_judges_each_flagged_chunk(tmp_path):
 
     judge = FakeJudge(verdict_for)
     deps = make_deps(judge=judge)
-    deps.classifier.scores.update({"alphamarker": 0.9999, "betamarker": 0.9999})
+    deps.classifier.scores.update({"alphamarker": 0.99, "betamarker": 0.99})
     (tmp_path / "alpha.md").write_text(
         "# Loyalty Program\n\nloyalty points program rewards alphamarker.\n",
         encoding="utf-8",

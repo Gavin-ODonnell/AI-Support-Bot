@@ -21,7 +21,7 @@ def test_default_profile():
     assert s.num_ctx == 8192
     assert s.judge_model == "qwen3:8b"
     assert s.judge_reduction_input == 0.05
-    assert s.judge_reduction_tool == 0.15
+    assert s.judge_reduction_tool == 0.1
     assert s.db_path == Path("data/supportbot.db")
     assert s.ollama_host == "http://localhost:11434"
     assert s.host == "127.0.0.1"

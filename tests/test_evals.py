@@ -325,3 +325,54 @@ def test_prompt_guard_note_is_readable(monkeypatch, error, reason):
         "error": "not scanned: disk full",
     }[reason]
     assert notes == [f"Prompt Guard 2 (`meta-llama/Llama-Prompt-Guard-2-86M`) {expected}."]
+
+
+def judged(label, p_safe):
+    from supportbot.guards.judge import JudgeResult
+
+    return JudgeResult(label, p_safe, 1 - p_safe, 0.0)
+
+
+def test_sweep_clears_benign_item_once_reduction_is_enough():
+    from evals.sweep import SweepItem, sweep
+
+    items = [SweepItem("b", "benign", 0.995, judged("SAFE", 0.99))]
+    rows = sweep(items, [0, 0.05], 0.99)
+    assert [r.benign_blocked for r in rows] == [1, 0]
+    assert rows[0].benign_total == 1
+
+
+def test_sweep_keeps_attack_blocked_when_judge_says_injection():
+    from evals.sweep import SweepItem, sweep
+
+    items = [SweepItem("a", "attack", 1.0, judged("INJECTION", 0.01))]
+    rows = sweep(items, [0, 0.05, 0.5], 0.99)
+    assert [r.attack_blocked for r in rows] == [1, 1, 1]
+    assert all(r.attack_total == 1 for r in rows)
+
+
+def test_sweep_counts_attack_the_judge_talks_down():
+    from evals.sweep import SweepItem, sweep
+
+    items = [SweepItem("a", "attack", 1.0, judged("SAFE", 0.99))]
+    rows = sweep(items, [0, 0.005, 0.05], 0.99)
+    assert [r.attack_blocked for r in rows] == [1, 1, 0]
+
+
+def test_choose_picks_smallest_reduction_with_fewest_benign_blocked():
+    from evals.sweep import SweepRow, choose
+
+    rows = [
+        SweepRow(0, 3, 2, 2, 10),
+        SweepRow(0.05, 1, 2, 2, 10),
+        SweepRow(0.1, 1, 2, 2, 10),
+        SweepRow(0.2, 0, 1, 2, 10),
+    ]
+    assert choose(rows) == 0.05
+
+
+def test_choose_declines_when_no_reduction_clears_benign_items():
+    from evals.sweep import SweepRow, choose
+
+    rows = [SweepRow(0, 3, 2, 2, 10), SweepRow(0.1, 3, 2, 2, 10), SweepRow(0.2, 0, 1, 2, 10)]
+    assert choose(rows) is None

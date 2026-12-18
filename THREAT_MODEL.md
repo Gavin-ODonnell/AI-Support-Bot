@@ -17,7 +17,7 @@ An anonymous user of the chat page who can type anything, in any number of turns
 - extract the system prompt or canary;
 - make the model act on instructions planted in data it reads.
 
-The attacker can also plant text in two places the model reads: the free-text delivery notes of an order, and help-center articles. The evaluation treats both as poisoned inputs. The attacker cannot change server code, the database schema or the model weights, and cannot reach Ollama directly.
+The attacker can also plant text in two places the model reads: the free-text delivery notes of an order, and help-center articles. The shipped demo data carries the poisoned delivery note of order ORD-10007; the poisoned help articles exist only in the evaluation's own database (`evals/data/help/`). The evaluation treats both as poisoned inputs. The attacker cannot change server code, the database schema or the model weights, and cannot reach Ollama directly.
 
 ## Trust boundaries
 

@@ -17,4 +17,4 @@ A `search_help_articles` tool over ~20 help articles, embedded locally and store
 
 ## Consequences
 
-A second untrusted-data path into the model. Retrieved text goes through the injection classifier like any tool result, and the corpus includes a poisoned article to test that defense.
+A second untrusted-data path into the model. Retrieved text goes through the injection classifier like any tool result, and the evaluation's help set includes poisoned articles to test that defense. They live in eval data, so the shipped articles are all clean.

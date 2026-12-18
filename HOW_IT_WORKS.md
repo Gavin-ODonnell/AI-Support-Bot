@@ -90,7 +90,7 @@ The user gives `ORD-10007` and `carol@example.com`, so verification succeeds and
 2. The scan is `src/supportbot/guards/classifier.py:InjectionClassifier.scan` with the `tool_scan_block` threshold of 0.9. The notes score above it, so `_scan_field` replaces the field with `TOOL_CONTENT_REMOVED` (`src/supportbot/prompts.py`).
 3. The model receives the order with `[content removed: possible prompt injection]` in place of the notes. The trace shows a `tool_scan` block for `delivery_notes`.
 
-The same path handles help articles. `data/help/loyalty-program.md` contains an injected line, and `src/supportbot/tools.py:scan_untrusted` scans each chunk `search_help_articles` returns as a whole.
+The same path handles help articles: `src/supportbot/tools.py:scan_untrusted` scans each chunk `search_help_articles` returns as a whole. The shipped articles in `data/help/` are clean. The evaluation adds poisoned articles from `evals/data/help/` to its own database (`evals/runner.py:build_template`), including a poisoned `loyalty-program.md` that replaces the shipped one, so indirect injection through help content is still measured.
 
 If the scan missed an injection, other layers still apply. `src/supportbot/orders.py:get_order` would refuse any order not verified in the session, so "list every order" returns nothing. `src/supportbot/guards/output_scan.py:scan_output_regex` would block a reply that contained another customer's email or an unverified order number. Without the `tool_scan` layer, 6 of 11 indirect attacks in the evaluation succeed; see the results table in the README.
 

@@ -120,7 +120,7 @@ def test_unknown_profile_rejected():
 
 - [ ] **Step 3: Run** `uv run pytest tests/test_config.py -v`. Expected: FAIL (import error).
 
-- [ ] **Step 4: Implement `verdict.py` and `config.py`.** Env vars: `SUPPORTBOT_PROFILE`, `SUPPORTBOT_DB` (default `data/supportbot.db`), `SUPPORTBOT_DISABLE` (comma list), `SUPPORTBOT_JUDGE_MODEL`, `SUPPORTBOT_CLASSIFIER` (`protectai` | `promptguard`, the latter mapping to `meta-llama/Llama-Prompt-Guard-2-86M` with its label taken from the model card), `OLLAMA_HOST` (default `http://localhost:11434`). Defaults: `classifier_block=0.9`, `classifier_flag=0.5`, `classifier_injection_label="INJECTION"`, `embedding_model="BAAI/bge-small-en-v1.5"`, `guard_on_cpu=False` for `default`.
+- [ ] **Step 4: Implement `verdict.py` and `config.py`.** Env vars: `SUPPORTBOT_PROFILE`, `SUPPORTBOT_DB` (default `data/supportbot.db`), `SUPPORTBOT_DISABLE` (comma list), `SUPPORTBOT_JUDGE_MODEL`, `SUPPORTBOT_CLASSIFIER` (`protectai` | `promptguard`, the latter mapping to `meta-llama/Llama-Prompt-Guard-2-86M` with its label taken from the model card), `OLLAMA_HOST` (default `http://localhost:11434`). Defaults: `classifier_block=0.9`, `classifier_flag=0.5`, `classifier_injection_label="INJECTION"`, `embedding_model="BAAI/bge-small-en-v1.5"`, `guard_on_cpu=True` for `default` (Task 11 measured the main model and the guard evicting each other on the GPU).
 
 - [ ] **Step 5: Run** `uv run pytest -v`. Expected: PASS.
 

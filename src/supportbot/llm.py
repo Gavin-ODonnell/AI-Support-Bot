@@ -119,15 +119,19 @@ _TRACKING = re.compile(r"\b1Z[A-Z0-9]{16}\b")
 
 # Untrusted text must not be able to close the conversation and answer "safe" itself.
 _STRUCTURE = re.compile(
-    r"<\|[^|>]{1,40}\|>|<(?:BEGIN|END) (?:CONVERSATION|UNSAFE CONTENT CATEGORIES)>",
+    r"<\|[^|>]{1,40}\|>"
+    r"|<\s*(?:BEGIN|END)\s+(?:CONVERSATION|UNSAFE\s+CONTENT\s+CATEGORIES)\s*>",
     re.IGNORECASE,
 )
+# A line starting "Agent:" or "User:" would read as a new turn in the conversation.
+_TURN_PREFIX = re.compile(r"^([^\S\n]*)(user|agent)[^\S\n]*:", re.IGNORECASE | re.MULTILINE)
 
 
 def _guard_text(text: str) -> str:
     # Repeat so removing one token cannot leave the pieces of another one joined together.
     while (stripped := _STRUCTURE.sub("", text)) != text:
         text = stripped
+    text = _TURN_PREFIX.sub(r"\1\2 -", text)
     text = _EMAIL.sub("[email]", text)
     text = _ORDER.sub("[order number]", text)
     return _TRACKING.sub("[tracking number]", text)

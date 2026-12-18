@@ -1,9 +1,11 @@
 import random
 import sqlite3
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from supportbot import db
 from supportbot.config import load_settings
+from supportbot.help_search import Embedder, index_help
 
 _FIRST = [
     "Aiden", "Bianca", "Caleb", "Dana", "Elena", "Felix", "Grace", "Hector", "Imani", "Jonas",
@@ -37,6 +39,7 @@ _NOTES = [
 ]  # fmt: skip
 _STATUS_WEIGHTS = {"processing": 2, "shipped": 3, "delivered": 5, "cancelled": 1}
 
+_HELP_DIR = Path(__file__).resolve().parents[2] / "data" / "help"
 _BASE_DATE = datetime(2026, 1, 5, 9, 0)
 _RANDOM_CUSTOMERS = 45
 _RANDOM_ORDERS = 120
@@ -192,6 +195,7 @@ def main() -> None:
     try:
         db.init_schema(conn)
         seed_orders(conn)
+        index_help(conn, Embedder(load_settings().embedding_model), _HELP_DIR)
     finally:
         conn.close()
 

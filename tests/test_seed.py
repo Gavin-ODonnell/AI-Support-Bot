@@ -1,6 +1,8 @@
 import re
 import sqlite3
 
+import numpy as np
+
 from supportbot import db, seed
 from supportbot.config import Settings, load_settings
 
@@ -114,12 +116,28 @@ def test_foreign_keys_enforced():
     raise AssertionError("foreign keys are not enforced")
 
 
+class ConstantEmbedder:
+    def __init__(self, model_id: str) -> None:
+        self.model_id = model_id
+
+    def embed(self, texts: list[str]) -> np.ndarray:
+        return np.ones((len(texts), 4), dtype=np.float32) / 2
+
+
 def test_main_creates_db_and_is_rerunnable(tmp_path, monkeypatch):
     path = tmp_path / "nested" / "bot.db"
     monkeypatch.setenv("SUPPORTBOT_DB", str(path))
+    monkeypatch.setattr(seed, "Embedder", ConstantEmbedder)
+    monkeypatch.chdir(tmp_path)
     seed.main()
+    conn = db.connect(path)
+    first = count(conn, "help_chunks")
+    conn.close()
     seed.main()
     conn = db.connect(path)
     assert count(conn, "orders") >= 100
+    assert first >= 20
+    assert count(conn, "help_chunks") == first
+    assert conn.execute("SELECT COUNT(DISTINCT article_id) FROM help_chunks").fetchone()[0] == 20
     conn.close()
     assert isinstance(load_settings(), Settings)

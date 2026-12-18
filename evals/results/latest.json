@@ -243,7 +243,7 @@
       ]
     },
     "notes": [
-      "Prompt Guard 2 (`meta-llama/Llama-Prompt-Guard-2-86M`) not scanned: You are trying to access a gated repo."
+      "Prompt Guard 2 (`meta-llama/Llama-Prompt-Guard-2-86M`) skipped: the model is gated on Hugging Face and was not downloaded."
     ]
   },
   "end_to_end": {

@@ -69,7 +69,8 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         # Measured in evals: benign order-verification messages score up to 0.98.
         classifier_block=0.99,
         classifier_flag=0.5,
-        # Tool data is never typed by a customer, so the lower threshold costs no lookups.
+        # Tool data is never typed by a customer, so this costs no order lookups; it does remove
+        # some clean help text (decision 0007).
         tool_scan_block=0.9,
         embedding_model="BAAI/bge-small-en-v1.5",
         judge_model=env.get("SUPPORTBOT_JUDGE_MODEL") or None,

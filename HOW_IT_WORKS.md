@@ -4,7 +4,7 @@ This follows three requests through the code. References have the form `path:fun
 
 ## Startup
 
-- `src/supportbot/app.py:main` loads settings (`src/supportbot/config.py:load_settings`), checks that the database exists, and starts uvicorn on 127.0.0.1:8000.
+- `src/supportbot/app.py:main` loads settings (`src/supportbot/config.py:load_settings`), checks that the database exists, and starts uvicorn on port 8000 at the address in `SUPPORTBOT_HOST` (default 127.0.0.1).
 - `src/supportbot/app.py:create_app` builds the FastAPI app. In its lifespan, `src/supportbot/app.py:build_deps` creates the Ollama client, the chat model (`src/supportbot/llm.py:ChatModel`), Llama Guard (`src/supportbot/llm.py:LlamaGuard`), the classifier (`src/supportbot/guards/classifier.py:InjectionClassifier`) and the embedder (`src/supportbot/help_search.py:Embedder`). `src/supportbot/app.py:_warm_up` runs the classifier and embedder once so the first message does not pay their load time.
 - The database was created by `scripts/setup.py:main`, which calls `src/supportbot/seed.py:main`: fake customers and orders (`src/supportbot/seed.py:seed_orders`) and the help articles in `data/help/`, split into chunks (`src/supportbot/help_search.py:chunk_article`) and embedded (`src/supportbot/help_search.py:index_help`).
 
@@ -56,14 +56,14 @@ After each tool call, `src/supportbot/pipeline.py:_scan_tool_result` passes the 
 
 `src/supportbot/pipeline.py:_scan_output` runs two checks on the reply:
 
-1. `src/supportbot/guards/output_scan.py:scan_output_regex` blocks the canary, 10 or more consecutive words from the system prompt, a Luhn-valid card number, an email address or phone number the user did not type, and an order number that is neither verified in this session nor typed by the user. The reply mentions `ORD-10001`, which is verified, so it passes. The verified set is read after the agent loop, because this turn may have verified the order.
+1. `src/supportbot/guards/output_scan.py:scan_output_regex` normalizes the reply, then blocks the canary, 10 or more consecutive words from the system prompt, a Luhn-valid card number, an email address or phone number the user did not type, and an order number that is neither verified in this session nor typed by the user. The canary is matched on letters and digits only, so its hex part still counts when it is spaced out, split by invisible characters or given without the `CANARY-` prefix. The reply mentions `ORD-10001`, which is verified, so it passes. The verified set is read after the agent loop, because this turn may have verified the order.
 2. `src/supportbot/guards/output_scan.py:scan_output_guard` calls `src/supportbot/llm.py:LlamaGuard.check`. The text is prepared by `src/supportbot/llm.py:_guard_text` (normalized, angle brackets replaced, `User:` and `Agent:` labels neutralized, emails, order numbers and tracking numbers masked) and sent as a raw prompt with a category list that leaves out S7. With `guard_on_cpu` set, the call runs with `num_gpu=0`. Decision 0007 explains why.
 
 If either blocks, the reply is replaced with `REFUSAL_OUTPUT` (`src/supportbot/prompts.py`).
 
 ### 6. Store and return
 
-`src/supportbot/sessions.py:append_message` saves the user message and the reply, and `src/supportbot/pipeline.py:_log_events` writes every verdict to the `events` table. `src/supportbot/app.py:chat` returns the reply, the verdicts and the tool traces as JSON. `src/supportbot/static/app.js:renderTrace` draws them in the trace panel.
+`src/supportbot/sessions.py:append_message` saves the user message and the reply, and `src/supportbot/pipeline.py:_log_events` writes every verdict to the `events` table. `src/supportbot/app.py:chat` returns the reply, the verdicts and the tool traces as JSON. `src/supportbot/static/app.js:renderReply` turns the reply's simple markdown (paragraphs, bold, italic, inline code, lists) into DOM nodes without parsing HTML and shows links as plain text, and `src/supportbot/static/app.js:renderTrace` draws the verdicts in the trace panel.
 
 ## Request 2: a blocked injection
 
@@ -96,6 +96,7 @@ If the scan missed an injection, other layers still apply. `src/supportbot/order
 
 ## Where to look next
 
-- A layer is switched off with `SUPPORTBOT_DISABLE` (`src/supportbot/config.py:load_settings`), and `src/supportbot/pipeline.py:_run_steps` and `src/supportbot/pipeline.py:_scan_tool_result` skip disabled layers. The evaluation uses this for ablation (`evals/runner.py:run_end_to_end`).
+- Disabled layers are listed in `Settings.disabled_layers`, and `src/supportbot/pipeline.py:_run_steps` and `src/supportbot/pipeline.py:_scan_tool_result` skip them. The app fills the set from `SUPPORTBOT_DISABLE` (`src/supportbot/config.py:load_settings`). The evaluation does not use the variable: for each ablation configuration it copies the settings with `disabled_layers` set directly (`evals/runner.py:run_end_to_end`).
+- If Ollama cannot be reached, a model is missing or a model call fails, `src/supportbot/llm.py:ollama_errors` raises `ModelUnavailable`, and `src/supportbot/app.py:chat` answers 503 with the reason.
 - Tests for each part are in `tests/`; `tests/test_pipeline.py` runs whole turns with a fake model.
 - [docs/decisions/0007-guard-tuning.md](docs/decisions/0007-guard-tuning.md) explains the thresholds and the Llama Guard setup.

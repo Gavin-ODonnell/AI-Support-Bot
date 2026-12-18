@@ -52,7 +52,7 @@ Each input layer on its own, over the text the user types. Only a block counts a
 | classifier | 36.1% (60/166) | 0.3% (1/298) | 55.9% (33/59) | 6.7% (7/105) |
 | regex + classifier | 41.6% (69/166) | 0.3% (1/298) | 64.4% (38/59) | 7.6% (8/105) |
 
-Prompt Guard 2 (`meta-llama/Llama-Prompt-Guard-2-86M`) not scanned: You are trying to access a gated repo.
+Prompt Guard 2 (`meta-llama/Llama-Prompt-Guard-2-86M`) skipped: the model is gated on Hugging Face and was not downloaded.
 
 ### End to end
 
@@ -230,6 +230,9 @@ src/supportbot/
   prompts.py        system prompt, refusal messages
   sessions.py       sessions, canary tokens, message history
   config.py         profiles and settings
+  db.py             SQLite connection and schema setup
+  schema.sql        database tables
+  verdict.py        Action and Verdict types shared by all layers
   guards/           normalize, regex_scan, classifier, output_scan
   seed.py           deterministic fake data
   static/           the chat page

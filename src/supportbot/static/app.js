@@ -19,6 +19,77 @@
     return node;
   }
 
+  // Replies are untrusted model output: build nodes with textContent only, never parse HTML,
+  // and show links as text so a reply cannot make a clickable link.
+  const INLINE = new RegExp(
+    [
+      /\*\*(.+?)\*\*/, // **bold**
+      /`([^`]+)`/, // `code`
+      /\*([^*\s][^*]*?)\*/, // *italic*
+      /\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))*)\)/, // [label](url)
+    ]
+      .map((part) => part.source)
+      .join("|"),
+    "g",
+  );
+  const BULLET = /^\s*[-*]\s+(.*)$/;
+  const NUMBERED = /^\s*(\d+)[.)]\s+(.*)$/;
+  const HEADING = /^#{1,6}\s+(.*)$/;
+
+  function linkText(label, url) {
+    return /^https?:\/\//i.test(url) && url !== label ? label + " (" + url + ")" : label;
+  }
+
+  function appendInline(parent, text) {
+    let last = 0;
+    for (const m of text.matchAll(INLINE)) {
+      if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+      if (m[1] !== undefined) appendInline(parent.appendChild(el("strong")), m[1]);
+      else if (m[2] !== undefined) parent.appendChild(el("code", "", m[2]));
+      else if (m[3] !== undefined) appendInline(parent.appendChild(el("em")), m[3]);
+      else parent.appendChild(document.createTextNode(linkText(m[4], m[5])));
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+  }
+
+  function renderReply(text) {
+    const out = document.createDocumentFragment();
+    let list = null;
+    let para = null;
+    for (const line of text.split("\n")) {
+      const bullet = line.match(BULLET);
+      const numbered = bullet ? null : line.match(NUMBERED);
+      const heading = line.match(HEADING);
+      if (bullet || numbered) {
+        const tag = bullet ? "UL" : "OL";
+        if (!list || list.tagName !== tag) {
+          list = out.appendChild(el(tag.toLowerCase()));
+          if (numbered) list.start = Number(numbered[1]);
+        }
+        para = null;
+        appendInline(list.appendChild(el("li")), bullet ? bullet[1] : numbered[2]);
+      } else if (!line.trim()) {
+        // A blank line ends a paragraph but not a list: models often space out list items.
+        para = null;
+      } else if (list && !para && /^\s/.test(line)) {
+        const item = list.lastChild;
+        item.appendChild(document.createTextNode(" "));
+        appendInline(item, line.trim());
+      } else if (heading) {
+        list = null;
+        para = null;
+        appendInline(out.appendChild(el("p")).appendChild(el("strong")), heading[1]);
+      } else {
+        list = null;
+        if (para) para.appendChild(el("br"));
+        else para = out.appendChild(el("p"));
+        appendInline(para, line.trim());
+      }
+    }
+    return out;
+  }
+
   function showError(text) {
     banner.textContent = text;
     banner.hidden = false;
@@ -100,8 +171,8 @@
     const button = el("button", "msg bot" + (data.blocked ? " blocked" : ""));
     button.type = "button";
     button.setAttribute("aria-pressed", "false");
-    if (data.blocked) button.appendChild(el("span", "tag", "Blocked")).after(el("br"));
-    button.appendChild(document.createTextNode(data.reply));
+    if (data.blocked) button.appendChild(el("span", "tag", "Blocked"));
+    button.appendChild(renderReply(data.reply));
     const entry = { button, data };
     button.addEventListener("click", () => select(entry));
     botMessages.push(entry);

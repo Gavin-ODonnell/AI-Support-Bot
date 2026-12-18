@@ -170,6 +170,32 @@ button.msg.bot[aria-pressed="true"] {
   border-color: var(--accent);
 }
 
+.msg.bot p,
+.msg.bot ul,
+.msg.bot ol {
+  margin: 0;
+  white-space: normal;
+}
+
+.msg.bot > p + *,
+.msg.bot > ul + *,
+.msg.bot > ol + * {
+  margin-top: 0.5rem;
+}
+
+.msg.bot ul,
+.msg.bot ol {
+  padding-left: 1.4rem;
+}
+
+.msg.bot code {
+  padding: 0 0.25rem;
+  border-radius: 4px;
+  background: var(--panel);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
 button.msg.bot.blocked {
   border-left: 6px solid var(--block-fg);
 }

@@ -1,0 +1,57 @@
+[project]
+name = "supportbot"
+version = "0.1.0"
+description = "Customer-support chatbot running on local LLMs with layered prompt-injection defenses"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.168.3",
+    "numpy>=2.5.5",
+    "ollama>=0.6.5",
+    "sentence-transformers>=6.3.0",
+    "torch>=2.16.0",
+    "transformers>=5.27.1",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[project.scripts]
+supportbot = "supportbot.app:main"
+
+[build-system]
+requires = ["uv_build>=0.11.25,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pyright]
+include = ["src", "scripts", "evals"]
+typeCheckingMode = "basic"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["models: needs real models (Ollama, Hugging Face weights); excluded from CI"]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pre-commit>=4.7.0",
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+eval = [
+    "datasets>=5.2.0",
+]

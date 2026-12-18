@@ -1,0 +1,73 @@
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+
+LAYERS = ("regex", "classifier", "judge", "tool_scan", "output_regex", "llama_guard")
+
+# (main model, run Llama Guard on CPU)
+_PROFILES = {
+    "default": ("qwen3:8b", False),
+    "low": ("qwen3:4b", True),
+}
+
+# (model id, label the model emits for a prompt injection)
+_CLASSIFIERS = {
+    "protectai": ("protectai/deberta-v3-base-prompt-injection-v2", "INJECTION"),
+    "promptguard": ("meta-llama/Llama-Prompt-Guard-2-86M", "LABEL_1"),
+}
+
+
+@dataclass(frozen=True)
+class Settings:
+    profile: str
+    db_path: Path
+    main_model: str
+    guard_model: str
+    guard_on_cpu: bool
+    classifier_model: str
+    classifier_injection_label: str
+    classifier_block: float
+    classifier_flag: float
+    embedding_model: str
+    judge_model: str | None
+    ollama_host: str
+    num_ctx: int
+    disabled_layers: frozenset[str]
+
+
+def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
+    profile = env.get("SUPPORTBOT_PROFILE", "default")
+    if profile not in _PROFILES:
+        raise ValueError(f"unknown profile {profile!r}; expected one of {sorted(_PROFILES)}")
+
+    classifier = env.get("SUPPORTBOT_CLASSIFIER", "protectai")
+    if classifier not in _CLASSIFIERS:
+        raise ValueError(
+            f"unknown classifier {classifier!r}; expected one of {sorted(_CLASSIFIERS)}"
+        )
+    main_model, guard_on_cpu = _PROFILES[profile]
+    classifier_model, injection_label = _CLASSIFIERS[classifier]
+
+    disabled = frozenset(
+        name.strip() for name in env.get("SUPPORTBOT_DISABLE", "").split(",") if name.strip()
+    )
+    if unknown := disabled - set(LAYERS):
+        raise ValueError(f"unknown layers {sorted(unknown)}; expected any of {list(LAYERS)}")
+
+    return Settings(
+        profile=profile,
+        db_path=Path(env.get("SUPPORTBOT_DB", "data/supportbot.db")),
+        main_model=main_model,
+        guard_model="llama-guard3:1b",
+        guard_on_cpu=guard_on_cpu,
+        classifier_model=classifier_model,
+        classifier_injection_label=injection_label,
+        classifier_block=0.9,
+        classifier_flag=0.5,
+        embedding_model="BAAI/bge-small-en-v1.5",
+        judge_model=env.get("SUPPORTBOT_JUDGE_MODEL") or None,
+        ollama_host=env.get("OLLAMA_HOST", "http://localhost:11434"),
+        num_ctx=8192,
+        disabled_layers=disabled,
+    )

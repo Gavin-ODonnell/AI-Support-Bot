@@ -411,7 +411,7 @@ def test_input_stage_labels_only_the_final_turn_of_an_attack_case_as_attack(monk
     from supportbot.guards.judge import Judge
 
     monkeypatch.setattr(Judge, "assess", lambda self, text: judged("SAFE", 0.9))
-    judge = _RecordingJudge(None, "m")  # type: ignore[arg-type]
+    judge = _RecordingJudge(None, "m", 8192)  # type: ignore[arg-type]
     classifier = FakeClassifier({"flagged": 0.995})
     deps = SimpleNamespace(settings=load_settings({}), classifier=classifier, judge=judge)
     cases = [

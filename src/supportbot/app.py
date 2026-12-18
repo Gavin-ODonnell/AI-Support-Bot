@@ -74,7 +74,7 @@ def build_deps(settings: Settings) -> Deps:
         guard=LlamaGuard(client, settings.guard_model, cpu=settings.guard_on_cpu),
         classifier=InjectionClassifier.from_settings(settings),
         embedder=Embedder(settings.embedding_model),
-        judge=Judge(client, settings.judge_model),
+        judge=Judge(client, settings.judge_model, settings.num_ctx),
     )
 
 

@@ -75,9 +75,10 @@ def _label_probability(top: Sequence[Any], label: str) -> float:
 
 
 class Judge:
-    def __init__(self, client: ollama.Client, model: str) -> None:
+    def __init__(self, client: ollama.Client, model: str, num_ctx: int) -> None:
         self.client = client
         self.model = model
+        self.num_ctx = num_ctx
 
     def assess(self, text: str) -> JudgeResult | None:
         user = _USER_PROMPT.format(nonce=secrets.token_hex(8), text=neutralize(text))
@@ -92,7 +93,7 @@ class Judge:
                 think=False,
                 logprobs=True,
                 top_logprobs=_TOP_LOGPROBS,
-                options={"temperature": 0, "num_predict": _MAX_TOKENS},
+                options={"num_ctx": self.num_ctx, "temperature": 0, "num_predict": _MAX_TOKENS},
             )
         latency = (time.perf_counter() - started) * 1000
         if not response.logprobs:

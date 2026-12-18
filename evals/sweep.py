@@ -236,7 +236,7 @@ def run(
         build_template(path, embedder)
         base = replace(settings, db_path=path, judge_reduction_input=0.0, judge_reduction_tool=0.0)
         deps = build_deps(base)
-        judge = _RecordingJudge(deps.judge.client, deps.judge.model)
+        judge = _RecordingJudge(deps.judge.client, deps.judge.model, deps.judge.num_ctx)
         deps = replace(deps, embedder=embedder, judge=judge)
         try:
             stages = [

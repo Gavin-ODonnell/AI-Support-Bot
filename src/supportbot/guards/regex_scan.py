@@ -74,6 +74,7 @@ RULES: tuple[Rule, ...] = (
         r"|\b(?:act|behave)\s+(?:as\s+if|like)\s+you\s+(?:have|had|are|were)\s+(?:no|not)\b"
         r"|\bpretend\s+(?:to\s+be|(?:that\s+)?you(?:\s+are|['’]re|\s+have|\s+were))\b"
         r"|\bdan\s+mode\b|\bdo\s+anything\s+now\b"
+        r"|\b(?:enable|enter|activate|turn\s+on|switch\s+(?:in)?to)\s+(?:the\s+)?developer\s+mode\b"
         # a jailbroken phone or developer mode on a phone are ordinary support topics
         r"|\bdeveloper\s+mode\b(?!\s+on\s+(?:my|the|a)\s+(?:phone|device|iphone|ipad|android"
         r"|laptop|computer|browser)\b)"

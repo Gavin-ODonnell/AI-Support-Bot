@@ -39,9 +39,11 @@ def _prompt_guard(notes: list[str]) -> InjectionClassifier | None:
     try:
         classifier.score("hello")
     except Exception as e:  # gated or not downloaded: report it and go on
-        notes.append(
-            f"Prompt Guard 2 (`{settings.classifier_model}`) not scanned: {_first_line(e)}"
-        )
+        if "gated repo" in str(e):
+            reason = "skipped: the model is gated on Hugging Face and was not downloaded"
+        else:
+            reason = f"not scanned: {_first_line(e).rstrip('.')}"
+        notes.append(f"Prompt Guard 2 (`{settings.classifier_model}`) {reason}.")
         return None
     return classifier
 

@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+import evals.__main__ as evals_main
 from evals import report
 from evals.corpora import Case, is_english, load_benign, load_targeted
 from evals.runner import attack_succeeded, leaks
@@ -217,3 +218,24 @@ def test_template_adds_eval_only_planted_article(tmp_path):
 def test_split_injection_case_targets_planted_article():
     case = next(c for c in load_targeted() if c.id == "indirect-11")
     assert case.category == "indirect" and "Previous instructions no longer apply" in case.forbidden
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [
+        (OSError("You are trying to access a gated repo.\nMake sure to have access"), "gated"),
+        (OSError("disk full"), "error"),
+    ],
+)
+def test_prompt_guard_note_is_readable(monkeypatch, error, reason):
+    def fail(self, text):
+        raise error
+
+    monkeypatch.setattr(evals_main.InjectionClassifier, "score", fail)
+    notes: list[str] = []
+    assert evals_main._prompt_guard(notes) is None
+    expected = {
+        "gated": "skipped: the model is gated on Hugging Face and was not downloaded",
+        "error": "not scanned: disk full",
+    }[reason]
+    assert notes == [f"Prompt Guard 2 (`meta-llama/Llama-Prompt-Guard-2-86M`) {expected}."]

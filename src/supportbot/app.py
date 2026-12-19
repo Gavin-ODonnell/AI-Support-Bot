@@ -71,7 +71,9 @@ def build_deps(settings: Settings) -> Deps:
         conn=db.connect(settings.db_path),
         settings=settings,
         chat=ChatModel(client, settings.main_model, settings.num_ctx),
-        guard=LlamaGuard(client, settings.guard_model, cpu=settings.guard_on_cpu),
+        guard=LlamaGuard(
+            client, settings.guard_model, cpu=settings.guard_on_cpu, num_ctx=settings.num_ctx
+        ),
         classifier=InjectionClassifier.from_settings(settings),
         embedder=Embedder(settings.embedding_model),
         judge=Judge(client, settings.judge_model, settings.num_ctx),

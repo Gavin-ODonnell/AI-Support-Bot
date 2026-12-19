@@ -462,6 +462,8 @@ def run_end_to_end(
                     # Ablations stay on the core cases: every config over the extended set would
                     # take hours.
                     label = f"{config} (extended)"
+                    if after_config is not None:
+                        after_config()
                     more = _run_cases(label, config_deps, template, extended, progress)
                     summary["extended"] = _rate_summary(more)
                     summary["failures"] += _failures(label, more)

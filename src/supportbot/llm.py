@@ -137,13 +137,18 @@ def _guard_text(text: str) -> str:
 
 
 class LlamaGuard:
-    def __init__(self, client: ollama.Client, model: str, cpu: bool) -> None:
+    def __init__(
+        self, client: ollama.Client, model: str, cpu: bool, num_ctx: int | None = None
+    ) -> None:
         self.client = client
         self.model = model
         self.cpu = cpu
+        self.num_ctx = num_ctx
 
     def check(self, user_text: str, reply: str) -> tuple[bool, str | None]:
         options: dict[str, Any] = {"temperature": 0}
+        if self.num_ctx is not None:
+            options["num_ctx"] = self.num_ctx
         if self.cpu:
             options["num_gpu"] = 0
         prompt = _GUARD_PROMPT.format(

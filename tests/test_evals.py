@@ -541,7 +541,8 @@ def test_extended_cases_run_only_with_all_layers_on(monkeypatch):
         progress=lambda line: None,
         after_config=lambda: unloads.append(len(seen)),
     )
-    assert len(unloads) == len(CONFIGS)
+    # Once more between the all-layers core and extended runs.
+    assert len(unloads) == len(CONFIGS) + 1
     ran_extended = [(layers, i) for layers, i in seen if i.startswith("x-")]
     assert ran_extended == [(frozenset(), "x-a"), (frozenset(), "x-b")]
     assert [i for _, i in seen if i == "c-1"] == ["c-1"] * len(CONFIGS)

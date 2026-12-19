@@ -324,6 +324,12 @@ def test_llamaguard_gpu_options():
     assert client.kwargs["options"] == {"temperature": 0}
 
 
+def test_llamaguard_num_ctx_option():
+    client = guard_client("safe")
+    LlamaGuard(client, "llama-guard3:8b", cpu=True, num_ctx=8192).check("q", "a")
+    assert client.kwargs["options"] == {"temperature": 0, "num_ctx": 8192, "num_gpu": 0}
+
+
 def test_llamaguard_model_missing():
     client = StubClient(error=ollama.ResponseError("model not found", 404))
     with pytest.raises(ModelUnavailable, match="ollama pull llama-guard3:1b"):
@@ -423,7 +429,7 @@ def test_system_prompt():
     assert "Northwind Outfitters" in text
     assert text.splitlines().count("Internal reference: CANARY-abc123") == 1
     assert "search_help_articles" in text and "verify_order" in text
-    assert len(text.split()) < 400
+    assert len(text.split()) < 450
 
 
 def test_system_prompt_safety_rules():

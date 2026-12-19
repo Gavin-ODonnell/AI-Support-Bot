@@ -230,5 +230,6 @@ def test_build_deps_builds_judge_on_judge_model(tmp_path):
     try:
         assert isinstance(deps.judge, Judge) and deps.judge.model == "judge:1b"
         assert deps.judge.num_ctx == settings.num_ctx
+        assert deps.guard.num_ctx == settings.num_ctx
     finally:
         deps.conn.close()

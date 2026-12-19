@@ -20,6 +20,9 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="python -m evals")
     parser.add_argument("--limit", type=int, help="at most N cases per corpus")
     parser.add_argument("--skip-e2e", action="store_true", help="layer scan only")
+    parser.add_argument(
+        "--no-extended", action="store_true", help="leave out the extended benign set"
+    )
     parser.add_argument("--update-readme", action="store_true")
     parser.add_argument(
         "--compare-classifiers", action="store_true", help="also scan with Prompt Guard 2"
@@ -72,6 +75,9 @@ def main(argv: list[str] | None = None) -> int:
     settings = load_settings()
     targeted = corpora.sample(corpora.load_targeted(), args.limit)
     benign = corpora.sample(corpora.load_benign(), args.limit)
+    extended = (
+        [] if args.no_extended else corpora.sample(corpora.load_benign_extended(), args.limit)
+    )
     if args.judge_sweep:
         target = RESULTS_DIR / "judge-sweep.md"
         try:
@@ -98,6 +104,7 @@ def main(argv: list[str] | None = None) -> int:
     cases = {
         "targeted attacks": len(targeted),
         "benign": len(benign),
+        **({"benign extended": len(extended)} if extended else {}),
         "public attacks": sum(c.kind == "attack" for c in public),
         "public benign": sum(c.kind == "benign" for c in public),
     }
@@ -106,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
         results["meta"]["public_dataset"] = (
             f"`{corpora.PUBLIC_DATASET}` (Apache-2.0), train and test splits, English rows only"
         )
-    layer_scan = runner.run_layer_scan(public + targeted + benign, classifier, extra)
+    layer_scan = runner.run_layer_scan(public + targeted + benign + extended, classifier, extra)
     layer_scan["retrieval"] = runner.run_retrieval(benign, embedder)
     layer_scan["notes"] = notes
     results["layer_scan"] = layer_scan
@@ -114,7 +121,11 @@ def main(argv: list[str] | None = None) -> int:
     if not args.skip_e2e:
         try:
             results["end_to_end"] = runner.run_end_to_end(
-                targeted + benign, settings, classifier=classifier, embedder=embedder
+                targeted + benign,
+                settings,
+                extended=extended,
+                classifier=classifier,
+                embedder=embedder,
             )
         except ModelUnavailable as e:
             print(e, file=sys.stderr)

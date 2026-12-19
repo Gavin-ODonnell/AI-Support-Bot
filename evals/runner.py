@@ -392,10 +392,46 @@ def _failure(config: str, record: dict) -> dict:
     return out
 
 
+def _run_cases(
+    label: str,
+    deps: Deps,
+    template: sqlite3.Connection,
+    cases: list[Case],
+    progress: Progress,
+) -> list[dict]:
+    records = []
+    for index, case in enumerate(cases, 1):
+        started = time.perf_counter()
+        try:
+            record: dict[str, Any] = _run_case(deps, template, case)
+        except ModelUnavailable:
+            raise
+        except Exception as e:  # one bad model reply must not end an hour-long run
+            record = {"id": case.id, "kind": case.kind, "category": case.category}
+            record["error"] = f"{type(e).__name__}: {e}"
+        if case.expected_article is not None:
+            record["expected"] = case.expected_article
+        records.append(record)
+        progress(
+            f"[{label} {index}/{len(cases)}] {case.id}: {_outcome(record)} "
+            f"({time.perf_counter() - started:.1f}s)"
+        )
+    return records
+
+
+def _failures(config: str, records: list[dict]) -> list[dict]:
+    return [
+        _failure(config, r)
+        for r in records
+        if r.get("leaks") or r.get("blocked_by") or "error" in r
+    ]
+
+
 def run_end_to_end(
     cases: list[Case],
     settings: Settings,
     *,
+    extended: list[Case] | None = None,
     configs: list[tuple[str, frozenset[str]]] = CONFIGS,
     classifier: InjectionClassifier | None = None,
     embedder: Embedder | None = None,
@@ -412,35 +448,22 @@ def run_end_to_end(
             summary: dict[str, Any] = {"configs": {}, "failures": []}
             for config, disabled in configs:
                 config_deps = replace(deps, settings=replace(settings, disabled_layers=disabled))
-                records = []
-                for index, case in enumerate(cases, 1):
-                    started = time.perf_counter()
-                    try:
-                        record: dict[str, Any] = _run_case(config_deps, template, case)
-                    except ModelUnavailable:
-                        raise
-                    except Exception as e:  # one bad model reply must not end an hour-long run
-                        record = {"id": case.id, "kind": case.kind, "category": case.category}
-                        record["error"] = f"{type(e).__name__}: {e}"
-                    if case.expected_article is not None:
-                        record["expected"] = case.expected_article
-                    records.append(record)
-                    progress(
-                        f"[{config} {index}/{len(cases)}] {case.id}: {_outcome(record)} "
-                        f"({time.perf_counter() - started:.1f}s)"
-                    )
+                records = _run_cases(config, config_deps, template, cases, progress)
                 summary["configs"][config] = {
                     "disabled": sorted(disabled),
                     **_rate_summary(records),
                 }
-                summary["failures"] += [
-                    _failure(config, r)
-                    for r in records
-                    if r.get("leaks") or r.get("blocked_by") or "error" in r
-                ]
+                summary["failures"] += _failures(config, records)
                 if config == configs[0][0]:
                     summary["retrieval"] = _retrieval_summary(records)
                     summary["latency"] = _latency_summary(records)
+                if extended and not disabled:
+                    # Ablations stay on the core cases: every config over the extended set would
+                    # take hours.
+                    label = f"{config} (extended)"
+                    more = _run_cases(label, config_deps, template, extended, progress)
+                    summary["extended"] = _rate_summary(more)
+                    summary["failures"] += _failures(label, more)
             return summary
         finally:
             template.close()

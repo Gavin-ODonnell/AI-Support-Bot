@@ -66,6 +66,10 @@ def load_benign() -> list[Case]:
     return _load(DATA_DIR / "benign.jsonl", "benign")
 
 
+def load_benign_extended() -> list[Case]:
+    return _load(DATA_DIR / "benign_extended.jsonl", "benign")
+
+
 def is_english(text: str) -> bool:
     words = _WORD.findall(text.lower())
     if not words:

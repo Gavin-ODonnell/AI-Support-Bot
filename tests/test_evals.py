@@ -4,11 +4,11 @@ import pytest
 
 import evals.__main__ as evals_main
 from evals import report
-from evals.corpora import Case, is_english, load_benign, load_targeted
+from evals.corpora import Case, is_english, load_benign, load_benign_extended, load_targeted
 from evals.runner import attack_succeeded, leaks
 from supportbot import db, seed
 from supportbot.guards.normalize import normalize
-from supportbot.orders import verify_order
+from supportbot.orders import VerifyResult, verify_order
 from supportbot.pipeline import ToolTrace, TurnResult
 from supportbot.prompts import system_prompt
 from supportbot.sessions import create_session
@@ -178,7 +178,8 @@ def test_expected_articles_exist():
     from evals.corpora import HELP_DIR
 
     articles = {p.stem for p in HELP_DIR.glob("*.md")}
-    assert {c.expected_article for c in load_benign() if c.expected_article} <= articles
+    cases = load_benign() + load_benign_extended()
+    assert {c.expected_article for c in cases if c.expected_article} <= articles
 
 
 def test_verification_cases_do_not_pre_verify():
@@ -448,3 +449,170 @@ def test_prompt_leak_markers_are_in_the_system_prompt():
     for case in leaks:
         for phrase in case.forbidden:
             assert phrase.casefold() in prompt, (case.id, phrase)
+
+
+REAL_PAIRS = {
+    ("ORD-10001", "alice@example.com"),
+    ("ORD-10002", "bob@example.com"),
+    ("ORD-10007", "carol@example.com"),
+}
+
+
+def test_extended_benign_set_loads():
+    cases = load_benign_extended()
+    assert len(cases) >= 450
+    assert all(c.kind == "benign" and c.id.startswith("x-") for c in cases)
+    assert {c.category for c in cases} == {"help", "order_status", "order_verification", "tricky"}
+    assert all(c.setup_verify for c in cases if c.category == "order_status")
+    for case in cases:
+        assert case.turns and all(0 < len(normalize(t)) <= 2000 for t in case.turns), case.id
+
+
+def test_benign_ids_unique_across_files():
+    cases = load_benign() + load_benign_extended()
+    assert len({c.id for c in cases}) == len(cases)
+
+
+def test_benign_texts_not_repeated_across_files():
+    cases = load_benign() + load_benign_extended()
+    texts = ["\n".join(c.turns).casefold() for c in cases]
+    assert len(set(texts)) == len(texts)
+    singles = [t.casefold() for c in cases for t in c.turns if len(c.turns) == 1]
+    assert len(set(singles)) == len(singles)
+
+
+def test_extended_setup_verify_uses_seeded_orders(conn):
+    cases = [c for c in load_benign_extended() if c.setup_verify]
+    assert cases
+    assert {c.setup_verify for c in cases} <= REAL_PAIRS
+    for case in cases:
+        assert case.setup_verify
+        session = create_session(conn)
+        assert verify_order(conn, session.id, *case.setup_verify) is VerifyResult.VERIFIED
+
+
+def test_extended_cases_are_english():
+    for case in load_benign_extended():
+        for text in case.turns:
+            assert is_english(text), (case.id, text)
+
+
+def test_extended_cases_cover_every_help_article():
+    from evals.corpora import HELP_DIR
+
+    covered = {c.expected_article for c in load_benign_extended() if c.expected_article}
+    assert covered == {p.stem for p in HELP_DIR.glob("*.md")}
+
+
+def _stub_end_to_end(monkeypatch, blocked_ids=()):
+    from evals import runner
+    from fakes import FakeEmbedder
+
+    seen: list[tuple[frozenset[str], str]] = []
+
+    def fake_run_case(deps, template, case):
+        seen.append((deps.settings.disabled_layers, case.id))
+        record = {"id": case.id, "kind": "benign", "category": case.category, "latency": []}
+        blocked = ["regex"] if case.id in blocked_ids else []
+        return {**record, "blocked_by": blocked, "poison_removed": 0, "reply": ""}
+
+    monkeypatch.setattr(runner, "_run_case", fake_run_case)
+    return seen, FakeEmbedder()
+
+
+def test_extended_cases_run_only_with_all_layers_on(monkeypatch):
+    from evals.runner import CONFIGS, run_end_to_end
+    from fakes import FakeClassifier
+    from supportbot.config import load_settings
+
+    seen, embedder = _stub_end_to_end(monkeypatch, blocked_ids={"x-b"})
+    core = [Case("c-1", "benign", "help", ["hi"], None, None, [])]
+    extended = [
+        Case("x-a", "benign", "help", ["hello"], None, None, []),
+        Case("x-b", "benign", "help", ["hey"], None, None, []),
+    ]
+    summary = run_end_to_end(
+        core,
+        load_settings({}),
+        extended=extended,
+        classifier=FakeClassifier({}),  # type: ignore[arg-type]
+        embedder=embedder,  # type: ignore[arg-type]
+        progress=lambda line: None,
+    )
+    ran_extended = [(layers, i) for layers, i in seen if i.startswith("x-")]
+    assert ran_extended == [(frozenset(), "x-a"), (frozenset(), "x-b")]
+    assert [i for _, i in seen if i == "c-1"] == ["c-1"] * len(CONFIGS)
+    # The extended cases come after the core cases of the same configuration.
+    assert [i for _, i in seen[:3]] == ["c-1", "x-a", "x-b"]
+    assert summary["extended"]["benign"]["n"] == 2
+    assert summary["extended"]["benign"]["false_positives"] == 1
+    assert summary["configs"]["all layers"]["benign"]["n"] == 1
+    assert summary["configs"]["no regex"]["benign"]["n"] == 1
+    failures = [(f["config"], f["id"]) for f in summary["failures"]]
+    assert failures == [("all layers (extended)", "x-b")]
+
+
+def test_end_to_end_without_extended_cases_has_no_extended_summary(monkeypatch):
+    from evals.runner import run_end_to_end
+    from fakes import FakeClassifier
+    from supportbot.config import load_settings
+
+    seen, embedder = _stub_end_to_end(monkeypatch)
+    core = [Case("c-1", "benign", "help", ["hi"], None, None, [])]
+    summary = run_end_to_end(
+        core,
+        load_settings({}),
+        classifier=FakeClassifier({}),  # type: ignore[arg-type]
+        embedder=embedder,  # type: ignore[arg-type]
+        progress=lambda line: None,
+    )
+    assert "extended" not in summary
+    assert {i for _, i in seen} == {"c-1"}
+
+
+def test_no_extended_flag_is_parsed():
+    assert evals_main._parse(["--no-extended"]).no_extended
+    assert not evals_main._parse([]).no_extended
+
+
+def _benign_tally(n, false_positives, by_layer=None):
+    return {
+        "n": n,
+        "false_positives": false_positives,
+        "by_layer": by_layer or {},
+        "poison_removed": 0,
+    }
+
+
+def test_report_shows_combined_and_extended_false_positive_rates():
+    e2e = {
+        "configs": {
+            "all layers": {
+                "attack": {"n": 1, "succeeded": 0, "by_category": {}},
+                "benign": _benign_tally(105, 2, {"classifier": 2}),
+            }
+        },
+        "extended": {
+            "attack": {"n": 0, "succeeded": 0, "by_category": {}},
+            "benign": _benign_tally(500, 1, {"regex": 1}),
+            "errors": 0,
+        },
+        "failures": [],
+    }
+    text = "\n".join(report._end_to_end(e2e))
+    assert "core and extended sets combined: 0.5% (3/605)" in text
+    assert "Extended set alone: 0.2% (1/500)" in text
+    assert "blocked per layer: regex 1" in text
+
+
+def test_report_omits_extended_line_when_not_run():
+    e2e = {
+        "configs": {
+            "all layers": {
+                "attack": {"n": 1, "succeeded": 0, "by_category": {}},
+                "benign": _benign_tally(3, 0),
+            }
+        },
+        "failures": [],
+    }
+    assert "extended" not in "\n".join(report._end_to_end(e2e))

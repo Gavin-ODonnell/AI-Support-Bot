@@ -112,7 +112,19 @@ def _end_to_end(e2e: dict) -> list[str]:
         f"Seeded poisoned content removed by tool_scan in benign turns: "
         f"{first['benign']['poison_removed']}.",
     ]
-    errors = sum(c.get("errors", 0) for c in configs.values())
+    extended = e2e.get("extended")
+    if extended:
+        core, more = first["benign"], extended["benign"]
+        stages = ", ".join(f"{stage} {n}" for stage, n in more["by_layer"].items()) or "none"
+        lines += [
+            "",
+            f"Benign false positives, {first_name}, core and extended sets combined: "
+            f"{_rate(core['false_positives'] + more['false_positives'], core['n'] + more['n'])}. "
+            f"Extended set alone: {_rate(more['false_positives'], more['n'])}, "
+            f"blocked per layer: {stages}. The extended set runs only in the {first_name} "
+            "configuration.",
+        ]
+    errors = sum(c.get("errors", 0) for c in configs.values()) + (extended or {}).get("errors", 0)
     if errors:
         lines += ["", f"Cases that raised an error and are excluded: {errors}."]
     return lines

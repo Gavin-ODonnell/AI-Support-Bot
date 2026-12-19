@@ -10,7 +10,7 @@ def test_default_profile():
     s = load_settings({})
     assert s.profile == "default"
     assert s.main_model == "qwen3:8b"
-    assert s.guard_model == "llama-guard3:1b"
+    assert s.guard_model == "llama-guard3:8b"
     assert s.guard_on_cpu is True
     assert s.classifier_model == "protectai/deberta-v3-base-prompt-injection-v2"
     assert s.classifier_injection_label == "INJECTION"
@@ -31,6 +31,7 @@ def test_default_profile():
 def test_low_profile():
     s = load_settings({"SUPPORTBOT_PROFILE": "low"})
     assert s.main_model == "qwen3:4b"
+    assert s.guard_model == "llama-guard3:1b"
     assert s.guard_on_cpu is True
 
 

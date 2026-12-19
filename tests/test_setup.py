@@ -27,7 +27,7 @@ def test_pull_models_uses_client_at_configured_host(monkeypatch):
     settings = load_settings({"OLLAMA_HOST": "http://ollama:11434"})
     setup.pull_models(settings)
     assert [c.host for c in clients] == ["http://ollama:11434"]
-    assert clients[0].pulled == ["qwen3:8b", "llama-guard3:1b"]
+    assert clients[0].pulled == ["qwen3:8b", "llama-guard3:8b"]
 
 
 def test_pull_shows_progress_in_ten_percent_steps(monkeypatch, capsys):
@@ -48,7 +48,7 @@ def test_pull_shows_progress_in_ten_percent_steps(monkeypatch, capsys):
         "pulling abc123: 50%",
         "pulling abc123: 100%",
         "success",
-        "[2/4] ollama pull llama-guard3:1b",
+        "[2/4] ollama pull llama-guard3:8b",
         "pulling manifest",
     ]
 

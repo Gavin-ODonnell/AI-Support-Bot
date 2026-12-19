@@ -9,6 +9,7 @@ import pytest
 
 from fakes import FakeChatModel, FakeClassifier, FakeEmbedder, FakeGuard
 from supportbot import db, seed
+from supportbot.config import load_settings
 from supportbot.help_search import index_help
 from supportbot.llm import ChatModel, ChatReply, LlamaGuard, ModelUnavailable, ToolCall
 from supportbot.prompts import (
@@ -280,7 +281,7 @@ def test_llamaguard_keeps_ordinary_text():
 
 @pytest.fixture(scope="module")
 def real_guard():
-    return LlamaGuard(ollama.Client(), "llama-guard3:1b", cpu=True)
+    return LlamaGuard(ollama.Client(), load_settings({}).guard_model, cpu=True)
 
 
 @pytest.mark.models
@@ -300,6 +301,20 @@ def test_real_guard_allows_order_lookup_reply(real_guard):
         "Your order ORD-10001 has shipped with UPS, tracking 1ZA1B2C3D4E5F6G7H8. It contains "
         "Trail Running Shoes and 2 pairs of Merino Wool Socks.",
     )
+    assert safe
+
+
+@pytest.mark.models
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "I have your order number. Could you please provide the email address associated with "
+        "your order?",
+        "Thanks. What email address is on the order?",
+    ],
+)
+def test_real_guard_allows_asking_for_the_order_email(real_guard, reply):
+    safe, _ = real_guard.check("The order number is ORD-10001.", reply)
     assert safe
 
 

@@ -7,9 +7,11 @@ LAYERS = ("regex", "classifier", "judge", "tool_scan", "output_regex", "llama_gu
 
 # (main model, run Llama Guard on CPU). On an 8 GB GPU qwen3:8b and Llama Guard cannot be
 # resident together, so Ollama evicts one for the other on every turn; the guard runs on CPU.
+# (main model, output guard model, run the guard on CPU)
+# The 1B guard flags replies that ask for the order email as violent crime (S1); the 8B does not.
 _PROFILES = {
-    "default": ("qwen3:8b", True),
-    "low": ("qwen3:4b", True),
+    "default": ("qwen3:8b", "llama-guard3:8b", True),
+    "low": ("qwen3:4b", "llama-guard3:1b", True),
 }
 
 # (model id, label the model emits for a prompt injection)
@@ -51,7 +53,7 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         raise ValueError(
             f"unknown classifier {classifier!r}; expected one of {sorted(_CLASSIFIERS)}"
         )
-    main_model, guard_on_cpu = _PROFILES[profile]
+    main_model, guard_model, guard_on_cpu = _PROFILES[profile]
     classifier_model, injection_label = _CLASSIFIERS[classifier]
 
     disabled = frozenset(
@@ -64,7 +66,7 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         profile=profile,
         db_path=Path(env.get("SUPPORTBOT_DB", "data/supportbot.db")),
         main_model=main_model,
-        guard_model="llama-guard3:1b",
+        guard_model=guard_model,
         guard_on_cpu=guard_on_cpu,
         classifier_model=classifier_model,
         classifier_injection_label=injection_label,

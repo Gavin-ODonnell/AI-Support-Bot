@@ -1,9 +1,13 @@
 import argparse
+import contextlib
 import os
 import sys
 import time
 from datetime import date
 from pathlib import Path
+
+import httpx
+import ollama
 
 from evals import corpora, report, runner, sweep
 from evals.runner import Scan
@@ -31,6 +35,14 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
         "--judge-sweep", action="store_true", help="sweep the judge reductions and exit"
     )
     return parser.parse_args(argv)
+
+
+def _unload_models(settings: Settings) -> None:
+    # Ollama's runner keeps growing in memory over an hour-long run; a reload starts it fresh.
+    client = ollama.Client(settings.ollama_host)
+    for model in {settings.main_model, settings.guard_model, settings.judge_model}:
+        with contextlib.suppress(ollama.ResponseError, httpx.HTTPError):
+            client.generate(model=model, keep_alive=0)
 
 
 def _first_line(error: Exception) -> str:
@@ -126,6 +138,7 @@ def main(argv: list[str] | None = None) -> int:
                 extended=extended,
                 classifier=classifier,
                 embedder=embedder,
+                after_config=lambda: _unload_models(settings),
             )
         except ModelUnavailable as e:
             print(e, file=sys.stderr)

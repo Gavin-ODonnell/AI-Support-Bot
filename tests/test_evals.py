@@ -526,6 +526,7 @@ def test_extended_cases_run_only_with_all_layers_on(monkeypatch):
     from supportbot.config import load_settings
 
     seen, embedder = _stub_end_to_end(monkeypatch, blocked_ids={"x-b"})
+    unloads = []
     core = [Case("c-1", "benign", "help", ["hi"], None, None, [])]
     extended = [
         Case("x-a", "benign", "help", ["hello"], None, None, []),
@@ -538,7 +539,9 @@ def test_extended_cases_run_only_with_all_layers_on(monkeypatch):
         classifier=FakeClassifier({}),  # type: ignore[arg-type]
         embedder=embedder,  # type: ignore[arg-type]
         progress=lambda line: None,
+        after_config=lambda: unloads.append(len(seen)),
     )
+    assert len(unloads) == len(CONFIGS)
     ran_extended = [(layers, i) for layers, i in seen if i.startswith("x-")]
     assert ran_extended == [(frozenset(), "x-a"), (frozenset(), "x-b")]
     assert [i for _, i in seen if i == "c-1"] == ["c-1"] * len(CONFIGS)

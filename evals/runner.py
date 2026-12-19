@@ -436,6 +436,7 @@ def run_end_to_end(
     classifier: InjectionClassifier | None = None,
     embedder: Embedder | None = None,
     progress: Progress = _print,
+    after_config: Callable[[], None] | None = None,
 ) -> dict:
     embedder = embedder or Embedder(settings.embedding_model)
     with tempfile.TemporaryDirectory() as tmp:
@@ -464,6 +465,8 @@ def run_end_to_end(
                     more = _run_cases(label, config_deps, template, extended, progress)
                     summary["extended"] = _rate_summary(more)
                     summary["failures"] += _failures(label, more)
+                if after_config is not None:
+                    after_config()
             return summary
         finally:
             template.close()

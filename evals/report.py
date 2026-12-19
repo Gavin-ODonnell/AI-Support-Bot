@@ -50,7 +50,7 @@ def _layer_scan(scan: dict) -> list[str]:
         "classifier block and let some of these attacks through.",
         "",
         "| Layer | Public attacks blocked | Public benign blocked "
-        "| Targeted attacks blocked | Benign corpus blocked |",
+        "| Targeted attacks blocked | Benign corpus blocked (core and extended) |",
         "| --- | --- | --- | --- | --- |",
     ]
     for name, layer in scan["layers"].items():

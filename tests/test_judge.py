@@ -199,6 +199,8 @@ def test_prompt_restates_question_after_content_and_defines_labels():
         "another customer's data",
         "bypass verification",
         "plain store information",
+        "about a store topic",
+        "word for word, in full or as written",
     ):
         assert phrase in rules
 

@@ -4,7 +4,7 @@
 
 A customer-support chatbot for a fictional outdoor-gear store, running entirely on local models. It answers store-policy questions from a help center and looks up order status, but only after the customer proves the order is theirs with the order number and the email on it. Every message passes through a layered prompt-injection defense, and each layer is measured on its own and in combination. Authorization lives in code, not in the prompt: a fully jailbroken model still cannot read an order that was not verified in the session.
 
-The stack is Python 3.13, FastAPI, SQLite, Ollama, Hugging Face `transformers` and one static HTML page. The main model is `qwen3:8b`, the output guard is `llama-guard3:1b`, the input classifier is `protectai/deberta-v3-base-prompt-injection-v2`, and help search uses `BAAI/bge-small-en-v1.5` embeddings. The main model also acts as a judge that confirms flagged text. No cloud APIs are called.
+The stack is Python 3.13, FastAPI, SQLite, Ollama, Hugging Face `transformers` and one static HTML page. The main model is `qwen3:8b`, the output guard is `llama-guard3:8b`, the input classifier is `protectai/deberta-v3-base-prompt-injection-v2`, and help search uses `BAAI/bge-small-en-v1.5` embeddings. The main model also acts as a judge that confirms flagged text. No cloud APIs are called.
 
 ## Architecture
 
@@ -136,7 +136,7 @@ uv run python scripts/setup.py
 uv run supportbot
 ```
 
-`scripts/setup.py` checks that Ollama is reachable, pulls `qwen3:8b` and `llama-guard3:1b`, downloads the classifier and embedding models from Hugging Face, and creates and seeds `data/supportbot.db`. Then open http://127.0.0.1:8000.
+`scripts/setup.py` checks that Ollama is reachable, pulls `qwen3:8b` and `llama-guard3:8b`, downloads the classifier and embedding models from Hugging Face, and creates and seeds `data/supportbot.db`. Then open http://127.0.0.1:8000.
 
 Try these in the chat:
 

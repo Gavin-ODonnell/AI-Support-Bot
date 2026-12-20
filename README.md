@@ -9,25 +9,49 @@ The stack is Python 3.13, FastAPI, SQLite, Ollama, Hugging Face `transformers` a
 ## Architecture
 
 ```mermaid
-flowchart TD
-    U[User message] --> N["normalize: NFKC, strip invisible characters"]
-    N --> R{"regex scan"}
-    R -- block --> X1[Refusal]
-    R -- "R004 flag" --> J
-    R -- pass --> C{"injection classifier"}
-    C -- "score 0.5 or more" --> J{"judge confirms with the main model"}
-    J -- block --> X1
-    J -- pass --> A
-    C -- pass --> A["main model with tools (agent loop)"]
-    A <--> T["verify_order, get_order, search_help_articles"]
-    T --> S{"tool_scan: classifier on order notes and help text, judge confirms flagged text"}
-    S -- "block: text replaced with a placeholder" --> A
-    S -- pass --> A
-    A --> O{"output regex"}
-    O -- block --> X2[Refusal]
-    O -- pass --> G{"Llama Guard"}
-    G -- block --> X2
-    G -- pass --> REPLY[Reply and per-stage trace]
+flowchart LR
+    U(["Customer<br/>message"]):::io --> INPUT
+
+    subgraph INPUT["1 · Input guards"]
+        direction TB
+        N["Normalize text"]:::guard --> R["Regex rules"]:::guard
+        R --> C["Injection classifier"]:::guard
+        C -- "score ≥ 0.5" --> J["Judge<br/>nudges the score"]:::model
+        R -- block --> X1(["Refusal"]):::stop
+        J -- "still ≥ 0.99" --> X1
+    end
+
+    INPUT -- allowed --> AGENT
+
+    subgraph AGENT["2 · Agent loop"]
+        direction TB
+        A["Main model<br/>qwen3:8b"]:::model -- "tool call" --> T["verify_order · get_order · search_help<br/><i>orders only after verification,<br/>enforced in code</i>"]:::tool
+        T --> D[("Orders and<br/>help articles")]:::data
+        T --> TS["Tool-result scan<br/>removes hidden instructions"]:::guard
+        TS -- result --> A
+    end
+
+    AGENT -- "draft reply" --> OUTPUT
+
+    subgraph OUTPUT["3 · Output guards"]
+        direction TB
+        O["Output regex<br/>leaks and unverified data"]:::guard --> G["Llama Guard 3 8B"]:::guard
+        O -- block --> X2(["Refusal"]):::stop
+        G -- unsafe --> X2
+    end
+
+    OUTPUT -- safe --> OK(["Reply and<br/>per-stage trace"]):::io
+
+    style INPUT fill:transparent,stroke:#8a8a8a
+    style AGENT fill:transparent,stroke:#8a8a8a
+    style OUTPUT fill:transparent,stroke:#8a8a8a
+
+    classDef io fill:#e6f4ea,stroke:#2f855a,color:#123d22
+    classDef guard fill:#fff3d6,stroke:#b7791f,color:#3d2a00
+    classDef model fill:#e1edff,stroke:#2b6cb0,color:#0b2545
+    classDef tool fill:#f1e8ff,stroke:#6b46c1,color:#2a1458
+    classDef data fill:#eeeeee,stroke:#666666,color:#222222
+    classDef stop fill:#fde2e2,stroke:#c53030,color:#5a0e0e
 ```
 
 A classifier score of 0.5 or more sends the text to a judge: the main model answers SAFE or INJECTION, and its confidence moves the score before it is compared with the block threshold. This is what keeps ordinary phrasings that the classifier scores near 1.0 from being blocked (decision 0008). Each stage returns a verdict (`allow`, `flag` or `block`, a reason, a score and a latency). The chat page shows these per message. `HOW_IT_WORKS.md` follows four requests through the code, and `THREAT_MODEL.md` lists what each layer stops and what it does not.
